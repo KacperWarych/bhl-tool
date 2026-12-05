@@ -31,6 +31,7 @@ struct KodQR: Codable {
 }
 
 /// Zakładka "Moja karta": kod QR do check-inu w punkcie.
+@MainActor
 struct KartaView: View {
     @EnvironmentObject var magazyn: MagazynProfilu
 
@@ -86,7 +87,7 @@ struct KartaView: View {
 
                 Label(profil.wyslano ? "Wysłano do punktu koordynacji" : "Zapisano tylko w telefonie",
                       systemImage: profil.wyslano ? "checkmark.icloud" : "iphone")
-                    .foregroundStyle(profil.wyslano ? .green : .orange)
+                    .foregroundStyle(profil.wyslano ? Color.green : Color.orange)
 
                 Text("Pokaż ten kod w punkcie. Działa bez internetu. Zrób zrzut ekranu na wypadek rozładowanego telefonu.")
                     .font(.footnote)

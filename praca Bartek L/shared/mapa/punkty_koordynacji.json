@@ -1,0 +1,15 @@
+{
+  "zrodlo": "Koordynator (uzupełnić przed kryzysem i wydać nową wersję apki)",
+  "uwaga": "Punkt z \"przyklad\": true to tylko przykład. Wpisz prawdziwe punkty (lat/lon z Apple Maps: przytrzymaj palec na mapie) i usuń przykład.",
+  "punkty": [
+    {
+      "id": "P1",
+      "nazwa": "Przykładowy punkt koordynacji (do zmiany)",
+      "adres": "plac Defilad 1 (Pałac Kultury i Nauki)",
+      "lat": 52.23180,
+      "lon": 21.00600,
+      "godziny": "całodobowo w czasie blackoutu",
+      "przyklad": true
+    }
+  ]
+}

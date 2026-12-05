@@ -23,6 +23,9 @@ struct ContentView: View {
             KartaView()
                 .tabItem { Label("Moja karta", systemImage: "qrcode") }
                 .tag(1)
+            MapaView()
+                .tabItem { Label("Mapa", systemImage: "map") }
+                .tag(2)
         }
     }
 }

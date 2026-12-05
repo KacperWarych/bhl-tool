@@ -3,6 +3,7 @@ import PDFKit
 import UniformTypeIdentifiers
 
 /// Zakładka "Zapis": formularz wolontariusza. Bez designu, zwykły Form.
+@MainActor
 struct RejestracjaView: View {
     let poWyslaniu: () -> Void
 
