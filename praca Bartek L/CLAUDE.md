@@ -36,6 +36,9 @@ ios/WolontariuszApp/WolontariuszApp.swift   # @main + TabView (Zapis / Moja kart
 ios/WolontariuszApp/Models.swift            # ProfilWolontariusza, Transport, MagazynProfilu (UserDefaults)
 ios/WolontariuszApp/SkillCatalog.swift      # port algorytmu z normalizacja.py
 ios/WolontariuszApp/API.swift               # POST {adres}/wolontariusze
+ios/WolontariuszApp/RejestracjaView.swift   # zakładka Zapis (Form, CV z PDF, walidacja, wysyłka)
+ios/WolontariuszApp/KartaView.swift         # zakładka Moja karta (kod QR, struct KodQR)
+benchmark/benchmark_modeli.py               # porównanie modeli Ollamy na promptach z normalizacja.py
 ```
 
 **Uwaga:** pliki Swift zostały napisane bez kompilatora (w środowisku Linux). Pierwszy krok: zbudować w Xcode i poprawić błędy.
@@ -44,13 +47,13 @@ ios/WolontariuszApp/API.swift               # POST {adres}/wolontariusze
 
 ### 1. Projekt Xcode
 - Nowy projekt: iOS App, SwiftUI, nazwa `WolontariuszApp`, iOS 16+.
-- Usunąć wygenerowane `ContentView.swift` i plik `@main` (są w `WolontariuszApp.swift`). Dodać 4 pliki z `ios/WolontariuszApp/`.
+- Usunąć wygenerowane `ContentView.swift` i plik `@main` (są w `WolontariuszApp.swift`). Dodać 6 plików z `ios/WolontariuszApp/`.
 - Dodać `shared/skills_catalog.json` do targetu apki (Target Membership zaznaczone, inaczej `Bundle.main` go nie znajdzie).
 - Info (Target > Info):
   - `App Transport Security Settings` > `Allow Arbitrary Loads` = YES (serwer na laptopie to zwykłe `http://192.168.x.x:8000`).
   - `Privacy - Local Network Usage Description` = „Apka wysyła zgłoszenie do punktu koordynacji w lokalnej sieci.”
 
-### 2. `RejestracjaView.swift` (brakuje)
+### 2. `RejestracjaView.swift` (napisane, nieskompilowane)
 Sygnatura: `struct RejestracjaView: View { let poWyslaniu: () -> Void }`, korzysta z `@EnvironmentObject var magazyn: MagazynProfilu`.
 Bez designu, zwykły `Form`. Sekcje:
 - **Dane:** imię, nazwisko, telefon, dzielnica.
@@ -68,7 +71,7 @@ Bez designu, zwykły `Form`. Sekcje:
   → ustawić `umiejetnosci`, `nierozpoznane`, `dataZapisu = Date()` → `try await API.wyslij(...)` → `wyslano = true` → `poWyslaniu()`.
   Przy błędzie: komunikat, profil i tak zostaje zapisany lokalnie, karta QR i tak działa.
 
-### 3. `KartaView.swift` (brakuje)
+### 3. `KartaView.swift` (napisane, nieskompilowane)
 - Kod QR z kompaktowego JSON-a (format niżej): `CIFilter.qrCodeGenerator()` (`import CoreImage.CIFilterBuiltins`), poziom korekcji „M”,
   skalowanie ×10, `Image(uiImage:).interpolation(.none).resizable().scaledToFit()`.
 - Pod kodem: imię i nazwisko, lista umiejętności, status „wysłano / tylko lokalnie”.
