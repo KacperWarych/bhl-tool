@@ -33,7 +33,7 @@ shared/skills_catalog.json        # słownik umiejętności (26 pozycji, synonim
 agent/normalizacja.py             # normalizacja umiejętności: słownik + fallback LLM (Ollama). PRZETESTOWANE
 agent/serwer.py                   # FastAPI: zapis z apki, lista, check-in QR, obecni. PRZETESTOWANE
 agent/requirements.txt
-ios/WolontariuszApp/WolontariuszApp.swift   # @main + TabView (Zapis / Moja karta)
+ios/WolontariuszApp/WolontariuszApp.swift   # @main + TabView (Zapis / Moja karta / Mapa)
 ios/WolontariuszApp/Models.swift            # ProfilWolontariusza, Transport, MagazynProfilu (UserDefaults)
 ios/WolontariuszApp/SkillCatalog.swift      # port algorytmu z normalizacja.py
 ios/WolontariuszApp/API.swift               # POST {adres}/wolontariusze
