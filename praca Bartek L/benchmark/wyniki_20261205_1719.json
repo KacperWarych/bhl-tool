@@ -1,0 +1,644 @@
+{
+  "sprzet": "Linux x86_64, CPU: x86_64, rdzenie: 4, RAM: 16 GB",
+  "wyniki": [
+    {
+      "model": "qwen3.5:4b",
+      "frazy_trafnosc": 0.76,
+      "frazy_pozytywne": "14/20",
+      "pulapki_ok": "5/5",
+      "cv_precyzja": 0.875,
+      "cv_czulosc": 0.7,
+      "cv_f1": 0.7777777777777777,
+      "cv_odrzucone_cytaty": 0,
+      "bledy": [],
+      "zimny_start_s": 18.543969784000183,
+      "fraza_mediana_s": 8.91622167599985,
+      "cv_mediana_s": 22.72105917900012,
+      "generowanie_tok_s": 6.466659194948764,
+      "prompt_tok_s": 123.53580230786609,
+      "ram_gb": 3.718166607,
+      "vram_gb": 2.683746385,
+      "tryb_json": "wymuszony (format)",
+      "szczegoly_frazy": [
+        {
+          "fraza": "pracuję na SOR jako ratowniczka",
+          "oczekiwane": [
+            "ratownik_medyczny"
+          ],
+          "odpowiedz": "ratownik_medyczny",
+          "ok": true
+        },
+        {
+          "fraza": "mam papiery na agregaty i rozdzielnice",
+          "oczekiwane": [
+            "elektryk"
+          ],
+          "odpowiedz": "elektryk",
+          "ok": true
+        },
+        {
+          "fraza": "jeżdżę busem dostawczym",
+          "oczekiwane": [
+            "prawo_jazdy_b"
+          ],
+          "odpowiedz": "prawo_jazdy_c",
+          "ok": false
+        },
+        {
+          "fraza": "40 ton po Europie, 15 lat za kółkiem ciężkiego sprzętu",
+          "oczekiwane": [
+            "prawo_jazdy_c"
+          ],
+          "odpowiedz": "prawo_jazdy_c",
+          "ok": true
+        },
+        {
+          "fraza": "pracowałam w żłobku",
+          "oczekiwane": [
+            "opieka_dzieci"
+          ],
+          "odpowiedz": "opieka_dzieci",
+          "ok": true
+        },
+        {
+          "fraza": "opiekowałam się dziadkiem z demencją",
+          "oczekiwane": [
+            "opiekun_seniorow"
+          ],
+          "odpowiedz": "opieka_niepelnosprawni",
+          "ok": false
+        },
+        {
+          "fraza": "jestem anestezjologiem",
+          "oczekiwane": [
+            "lekarz"
+          ],
+          "odpowiedz": "lekarz",
+          "ok": true
+        },
+        {
+          "fraza": "studiuję na WUM, 4 rok",
+          "oczekiwane": [
+            "student_medyczny"
+          ],
+          "odpowiedz": "student_medyczny",
+          "ok": true
+        },
+        {
+          "fraza": "mam znak wywoławczy SP5ABC",
+          "oczekiwane": [
+            "lacznosc_radiowa"
+          ],
+          "odpowiedz": "inne",
+          "ok": false
+        },
+        {
+          "fraza": "naprawiam piecyki i junkersy",
+          "oczekiwane": [
+            "gazownik"
+          ],
+          "odpowiedz": "gazownik",
+          "ok": true
+        },
+        {
+          "fraza": "umiem ogarnąć router i wifi",
+          "oczekiwane": [
+            "informatyk"
+          ],
+          "odpowiedz": "informatyk",
+          "ok": true
+        },
+        {
+          "fraza": "jeżdżę do pożarów z naszej remizy",
+          "oczekiwane": [
+            "strazak"
+          ],
+          "odpowiedz": "strazak",
+          "ok": true
+        },
+        {
+          "fraza": "tłumaczę dla głuchych",
+          "oczekiwane": [
+            "jezyk_migowy"
+          ],
+          "odpowiedz": "inne",
+          "ok": false
+        },
+        {
+          "fraza": "gotowałam na koloniach dla 200 dzieci",
+          "oczekiwane": [
+            "gotowanie",
+            "opieka_dzieci"
+          ],
+          "odpowiedz": "opieka_dzieci",
+          "ok": true
+        },
+        {
+          "fraza": "operator wózka widłowego",
+          "oczekiwane": [
+            "logistyka"
+          ],
+          "odpowiedz": "inne",
+          "ok": false
+        },
+        {
+          "fraza": "dyżury w telefonie zaufania",
+          "oczekiwane": [
+            "psycholog"
+          ],
+          "odpowiedz": "inne",
+          "ok": false
+        },
+        {
+          "fraza": "asystentka chłopaka na wózku",
+          "oczekiwane": [
+            "opieka_niepelnosprawni"
+          ],
+          "odpowiedz": "opieka_niepelnosprawni",
+          "ok": true
+        },
+        {
+          "fraza": "працюю водієм",
+          "oczekiwane": [
+            "prawo_jazdy_b",
+            "prawo_jazdy_c"
+          ],
+          "odpowiedz": "prawo_jazdy_b",
+          "ok": true
+        },
+        {
+          "fraza": "знаю англійську",
+          "oczekiwane": [
+            "jezyk_en"
+          ],
+          "odpowiedz": "jezyk_en",
+          "ok": true
+        },
+        {
+          "fraza": "kładłam płytki i stawiałam ścianki działowe",
+          "oczekiwane": [
+            "budowlaniec"
+          ],
+          "odpowiedz": "budowlaniec",
+          "ok": true
+        },
+        {
+          "fraza": "robię na drutach",
+          "oczekiwane": [
+            "inne"
+          ],
+          "odpowiedz": "inne",
+          "ok": true
+        },
+        {
+          "fraza": "lubię koty",
+          "oczekiwane": [
+            "inne"
+          ],
+          "odpowiedz": "inne",
+          "ok": true
+        },
+        {
+          "fraza": "gram na gitarze",
+          "oczekiwane": [
+            "inne"
+          ],
+          "odpowiedz": "inne",
+          "ok": true
+        },
+        {
+          "fraza": "kolekcjonuję znaczki",
+          "oczekiwane": [
+            "inne"
+          ],
+          "odpowiedz": "inne",
+          "ok": true
+        },
+        {
+          "fraza": "jestem fryzjerką",
+          "oczekiwane": [
+            "inne"
+          ],
+          "odpowiedz": "inne",
+          "ok": true
+        }
+      ],
+      "szczegoly_cv": [
+        {
+          "cv": "pielęgniarka",
+          "znalezione": [
+            "jezyk_en",
+            "jezyk_ua",
+            "opieka_dzieci",
+            "pielegniarka",
+            "prawo_jazdy_b"
+          ],
+          "brakuje": [
+            "opiekun_seniorow"
+          ],
+          "nadmiarowe": [
+            "opieka_dzieci"
+          ]
+        },
+        {
+          "cv": "informatyk",
+          "znalezione": [
+            "harcerz",
+            "lacznosc_radiowa"
+          ],
+          "brakuje": [
+            "informatyk",
+            "logistyka"
+          ],
+          "nadmiarowe": []
+        },
+        {
+          "cv": "bez kwalifikacji (pułapka)",
+          "znalezione": [
+            "pierwsza_pomoc"
+          ],
+          "brakuje": [],
+          "nadmiarowe": []
+        }
+      ],
+      "przydzial_ok": "6/6",
+      "przydzial_mediana_s": 18.351516858499963,
+      "przydzial_bledy": [],
+      "szczegoly_przydzial": [
+        {
+          "scenariusz": "szpital: tylko zweryfikowani",
+          "wybor": "W2",
+          "dobre": [
+            "W2"
+          ],
+          "ok": true,
+          "uzasadnienie": "Jedyna osoba ze zweryfikowanymi kwalifikacjami pielęgniarki, dostępna i zlokalizowana w dzielnicy Mokotów (blisko Szpitala Bielańskiego)."
+        },
+        {
+          "scenariusz": "woda na 10. piętro",
+          "wybor": "W3",
+          "dobre": [
+            "W3"
+          ],
+          "ok": true,
+          "uzasadnienie": "Ola jest z Ursynowa (ta sama dzielnica), może chodzić po schodach, ma kwalifikacje do dźwigania i nie jest zajęta."
+        },
+        {
+          "scenariusz": "agregat 60 kg",
+          "wybor": "W2",
+          "dobre": [
+            "W2"
+          ],
+          "ok": true,
+          "uzasadnienie": "Marek jest z Targówka (miejsce przejęcia agregatu), ma samochód, może dźwigać 60 kg i chodzić po schodach na Białołękę."
+        },
+        {
+          "scenariusz": "rodzina z Ukrainy",
+          "wybor": "W1",
+          "dobre": [
+            "W1"
+          ],
+          "ok": true,
+          "uzasadnienie": "Jest na Woli i zna język ukraiński, co jest kluczowe dla rodziny z Ukrainy."
+        },
+        {
+          "scenariusz": "podejrzenie czadu",
+          "wybor": "W2",
+          "dobre": [
+            "W1",
+            "W2"
+          ],
+          "ok": true,
+          "uzasadnienie": "Posiada umiejętność pierwszej pomocy, co jest najbliższe wymaganiom medycznym przy bólu głowy i nudnościach, mimo braku statusu zweryfikowanego."
+        },
+        {
+          "scenariusz": "zajęty wolontariusz",
+          "wybor": "W2",
+          "dobre": [
+            "W2"
+          ],
+          "ok": true,
+          "uzasadnienie": "Karol jest jedynym wolontariuszem w dzielnicy Wola, nie jest zajęty i może poruszać się pieszo, co jest odpowiednie dla zakupu leków i jedzenia."
+        }
+      ]
+    },
+    {
+      "model": "SpeakLeash/bielik-11b-v3.1-instruct:Q4_K_M",
+      "frazy_trafnosc": 0.92,
+      "frazy_pozytywne": "18/20",
+      "pulapki_ok": "5/5",
+      "cv_precyzja": 1.0,
+      "cv_czulosc": 0.7,
+      "cv_f1": 0.8235294117647058,
+      "cv_odrzucone_cytaty": 0,
+      "bledy": [],
+      "zimny_start_s": 105.97861409899997,
+      "fraza_mediana_s": 6.544975390000218,
+      "cv_mediana_s": 48.81082578099995,
+      "generowanie_tok_s": 2.576132194450996,
+      "prompt_tok_s": 484.75637707681625,
+      "ram_gb": 7.842341845,
+      "vram_gb": 6.793440788,
+      "tryb_json": "w tekście (bez format)",
+      "szczegoly_frazy": [
+        {
+          "fraza": "pracuję na SOR jako ratowniczka",
+          "oczekiwane": [
+            "ratownik_medyczny"
+          ],
+          "odpowiedz": "ratownik_medyczny",
+          "ok": true
+        },
+        {
+          "fraza": "mam papiery na agregaty i rozdzielnice",
+          "oczekiwane": [
+            "elektryk"
+          ],
+          "odpowiedz": "elektryk",
+          "ok": true
+        },
+        {
+          "fraza": "jeżdżę busem dostawczym",
+          "oczekiwane": [
+            "prawo_jazdy_b"
+          ],
+          "odpowiedz": "prawo_jazdy_c",
+          "ok": false
+        },
+        {
+          "fraza": "40 ton po Europie, 15 lat za kółkiem ciężkiego sprzętu",
+          "oczekiwane": [
+            "prawo_jazdy_c"
+          ],
+          "odpowiedz": "prawo_jazdy_c",
+          "ok": true
+        },
+        {
+          "fraza": "pracowałam w żłobku",
+          "oczekiwane": [
+            "opieka_dzieci"
+          ],
+          "odpowiedz": "opieka_dzieci",
+          "ok": true
+        },
+        {
+          "fraza": "opiekowałam się dziadkiem z demencją",
+          "oczekiwane": [
+            "opiekun_seniorow"
+          ],
+          "odpowiedz": "opiekun_seniorow",
+          "ok": true
+        },
+        {
+          "fraza": "jestem anestezjologiem",
+          "oczekiwane": [
+            "lekarz"
+          ],
+          "odpowiedz": "lekarz",
+          "ok": true
+        },
+        {
+          "fraza": "studiuję na WUM, 4 rok",
+          "oczekiwane": [
+            "student_medyczny"
+          ],
+          "odpowiedz": "student_medyczny",
+          "ok": true
+        },
+        {
+          "fraza": "mam znak wywoławczy SP5ABC",
+          "oczekiwane": [
+            "lacznosc_radiowa"
+          ],
+          "odpowiedz": "lacznosc_radiowa",
+          "ok": true
+        },
+        {
+          "fraza": "naprawiam piecyki i junkersy",
+          "oczekiwane": [
+            "gazownik"
+          ],
+          "odpowiedz": "gazownik",
+          "ok": true
+        },
+        {
+          "fraza": "umiem ogarnąć router i wifi",
+          "oczekiwane": [
+            "informatyk"
+          ],
+          "odpowiedz": "informatyk",
+          "ok": true
+        },
+        {
+          "fraza": "jeżdżę do pożarów z naszej remizy",
+          "oczekiwane": [
+            "strazak"
+          ],
+          "odpowiedz": "strazak",
+          "ok": true
+        },
+        {
+          "fraza": "tłumaczę dla głuchych",
+          "oczekiwane": [
+            "jezyk_migowy"
+          ],
+          "odpowiedz": "jezyk_migowy",
+          "ok": true
+        },
+        {
+          "fraza": "gotowałam na koloniach dla 200 dzieci",
+          "oczekiwane": [
+            "gotowanie",
+            "opieka_dzieci"
+          ],
+          "odpowiedz": "gotowanie",
+          "ok": true
+        },
+        {
+          "fraza": "operator wózka widłowego",
+          "oczekiwane": [
+            "logistyka"
+          ],
+          "odpowiedz": "inne",
+          "ok": false
+        },
+        {
+          "fraza": "dyżury w telefonie zaufania",
+          "oczekiwane": [
+            "psycholog"
+          ],
+          "odpowiedz": "psycholog",
+          "ok": true
+        },
+        {
+          "fraza": "asystentka chłopaka na wózku",
+          "oczekiwane": [
+            "opieka_niepelnosprawni"
+          ],
+          "odpowiedz": "opieka_niepelnosprawni",
+          "ok": true
+        },
+        {
+          "fraza": "працюю водієм",
+          "oczekiwane": [
+            "prawo_jazdy_b",
+            "prawo_jazdy_c"
+          ],
+          "odpowiedz": "prawo_jazdy_b",
+          "ok": true
+        },
+        {
+          "fraza": "знаю англійську",
+          "oczekiwane": [
+            "jezyk_en"
+          ],
+          "odpowiedz": "jezyk_en",
+          "ok": true
+        },
+        {
+          "fraza": "kładłam płytki i stawiałam ścianki działowe",
+          "oczekiwane": [
+            "budowlaniec"
+          ],
+          "odpowiedz": "budowlaniec",
+          "ok": true
+        },
+        {
+          "fraza": "robię na drutach",
+          "oczekiwane": [
+            "inne"
+          ],
+          "odpowiedz": "inne",
+          "ok": true
+        },
+        {
+          "fraza": "lubię koty",
+          "oczekiwane": [
+            "inne"
+          ],
+          "odpowiedz": "inne",
+          "ok": true
+        },
+        {
+          "fraza": "gram na gitarze",
+          "oczekiwane": [
+            "inne"
+          ],
+          "odpowiedz": "inne",
+          "ok": true
+        },
+        {
+          "fraza": "kolekcjonuję znaczki",
+          "oczekiwane": [
+            "inne"
+          ],
+          "odpowiedz": "inne",
+          "ok": true
+        },
+        {
+          "fraza": "jestem fryzjerką",
+          "oczekiwane": [
+            "inne"
+          ],
+          "odpowiedz": "inne",
+          "ok": true
+        }
+      ],
+      "szczegoly_cv": [
+        {
+          "cv": "pielęgniarka",
+          "znalezione": [
+            "pielegniarka",
+            "prawo_jazdy_b"
+          ],
+          "brakuje": [
+            "jezyk_en",
+            "jezyk_ua",
+            "opiekun_seniorow"
+          ],
+          "nadmiarowe": []
+        },
+        {
+          "cv": "informatyk",
+          "znalezione": [
+            "harcerz",
+            "informatyk",
+            "lacznosc_radiowa",
+            "logistyka"
+          ],
+          "brakuje": [],
+          "nadmiarowe": []
+        },
+        {
+          "cv": "bez kwalifikacji (pułapka)",
+          "znalezione": [
+            "pierwsza_pomoc"
+          ],
+          "brakuje": [],
+          "nadmiarowe": []
+        }
+      ],
+      "przydzial_ok": "6/6",
+      "przydzial_mediana_s": 166.83882545250003,
+      "przydzial_bledy": [],
+      "szczegoly_przydzial": [
+        {
+          "scenariusz": "szpital: tylko zweryfikowani",
+          "wybor": "W2",
+          "dobre": [
+            "W2"
+          ],
+          "ok": true,
+          "uzasadnienie": "Posiada zweryfikowane kwalifikacje pielęgniarskie i jest dostępna do pomocy na oddziale w Szpitalu Bielańskim."
+        },
+        {
+          "scenariusz": "woda na 10. piętro",
+          "wybor": "W3",
+          "dobre": [
+            "W3"
+          ],
+          "ok": true,
+          "uzasadnienie": "Mieszka w tej samej dzielnicy, może dźwigać i chodzić po schodach, co jest niezbędne do wykonania zadania na 10. piętrze bez windy."
+        },
+        {
+          "scenariusz": "agregat 60 kg",
+          "wybor": "W2",
+          "dobre": [
+            "W2"
+          ],
+          "ok": true,
+          "uzasadnienie": "Wolontariusz W2 może dźwigać agregat i ma samochód do transportu z Targówka na Białołękę"
+        },
+        {
+          "scenariusz": "rodzina z Ukrainy",
+          "wybor": "W1",
+          "dobre": [
+            "W1"
+          ],
+          "ok": true,
+          "uzasadnienie": "Zna język ukraiński i mieszka w tej samej dzielnicy co rodzina"
+        },
+        {
+          "scenariusz": "podejrzenie czadu",
+          "wybor": "W2",
+          "dobre": [
+            "W1",
+            "W2"
+          ],
+          "ok": true,
+          "uzasadnienie": "Posiada umiejętności pierwszej pomocy, dostępna i mieszka w tej samej dzielnicy."
+        },
+        {
+          "scenariusz": "zajęty wolontariusz",
+          "wybor": "W2",
+          "dobre": [
+            "W2"
+          ],
+          "ok": true,
+          "uzasadnienie": "Dostępny wolontariusz z dzielnicy Wola, może dźwigać i chodzić po schodach."
+        }
+      ],
+      "uwaga_cv": "CV powtórzone po poprawce parsera (model zwracał samą listę)"
+    }
+  ]
+}
