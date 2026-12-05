@@ -2,7 +2,7 @@ import SwiftUI
 import PDFKit
 import UniformTypeIdentifiers
 
-/// Zakładka "Zapis": formularz wolontariusza. Bez designu, zwykły Form.
+/// Zakładka "Zapis": formularz wolontariusza w kartach (motyw w Motyw.swift).
 @MainActor
 struct RejestracjaView: View {
     let poWyslaniu: () -> Void
@@ -25,15 +25,26 @@ struct RejestracjaView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                sekcjaDane
-                sekcjaUmiejetnosci
-                sekcjaCV
-                sekcjaDostepnosc
-                sekcjaZgoda
-                sekcjaWysylka
+            ZStack {
+                TloLilit()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        NaglowekEkranu(etykieta: "Lilit · wolontariat na blackout",
+                                       tytul: "Zapisz się, zanim zgaśnie światło",
+                                       podtytul: "Profil zostaje w telefonie. Kartę QR pokażesz w punkcie pomocy, też bez internetu.")
+                        sekcjaDane
+                        sekcjaUmiejetnosci
+                        sekcjaCV
+                        sekcjaDostepnosc
+                        sekcjaZgoda
+                        sekcjaWysylka
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 32)
+                }
+                .scrollDismissesKeyboard(.interactively)
             }
-            .navigationTitle("Zapis wolontariusza")
+            .toolbar(.hidden, for: .navigationBar)
             .fileImporter(isPresented: $pokazImporter, allowedContentTypes: [.pdf]) { wynik in
                 wczytajCV(wynik)
             }
@@ -46,131 +57,217 @@ struct RejestracjaView: View {
         }
     }
 
+    // MARK: - Elementy
+
+    private func pole(_ podpowiedz: String, _ tekst: Binding<String>) -> some View {
+        TextField("", text: tekst, prompt: Text(podpowiedz).foregroundColor(Motyw.wyciszony))
+            .poleLilit()
+    }
+
+    private func przelacznik(_ tytul: String, _ wartosc: Binding<Bool>) -> some View {
+        Toggle(isOn: wartosc) {
+            Text(tytul)
+                .font(.system(size: 15))
+                .foregroundStyle(Motyw.cieply)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .tint(Motyw.pomarancz)
+    }
+
+    private func przypis(_ tekst: String) -> some View {
+        Text(tekst)
+            .font(.system(size: 12))
+            .foregroundStyle(Motyw.wyciszony)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     // MARK: - Sekcje
 
     private var sekcjaDane: some View {
-        Section("Dane") {
-            TextField("Imię", text: $magazyn.profil.imie)
+        VStack(alignment: .leading, spacing: 10) {
+            EtykietaSekcji(tekst: "01 · Dane")
+            pole("Imię", $magazyn.profil.imie)
                 .textContentType(.givenName)
-            TextField("Nazwisko", text: $magazyn.profil.nazwisko)
+            pole("Nazwisko", $magazyn.profil.nazwisko)
                 .textContentType(.familyName)
-            TextField("Telefon", text: $magazyn.profil.telefon)
+            pole("Telefon", $magazyn.profil.telefon)
                 .keyboardType(.phonePad)
                 .textContentType(.telephoneNumber)
-            TextField("Dzielnica", text: $magazyn.profil.dzielnica)
+            pole("Dzielnica, np. Mokotów", $magazyn.profil.dzielnica)
         }
+        .karta()
     }
 
     private var sekcjaUmiejetnosci: some View {
-        Section {
-            TextField("np. kurs pierwszej pomocy, prawo jazdy, angielski",
-                      text: $magazyn.profil.umiejetnosciWpisane, axis: .vertical)
+        VStack(alignment: .leading, spacing: 12) {
+            EtykietaSekcji(tekst: "02 · Umiejętności")
+            TextField("", text: $magazyn.profil.umiejetnosciWpisane,
+                      prompt: Text("np. kurs pierwszej pomocy, prawo jazdy, angielski").foregroundColor(Motyw.wyciszony),
+                      axis: .vertical)
                 .lineLimit(2...6)
+                .poleLilit()
 
             if let blad = KatalogUmiejetnosci.shared.blad {
-                Text(blad).foregroundStyle(.red)
+                Komunikat(tekst: blad, rodzaj: .blad)
             }
             let r = rozpoznanie
             if !r.rozpoznane.isEmpty {
-                Text("Rozpoznano: " + r.rozpoznane.map(\.nazwa).joined(separator: ", "))
-                    .foregroundStyle(.green)
+                UkladChipow {
+                    ForEach(r.rozpoznane) { u in
+                        Chip(tekst: u.nazwa, ikona: "checkmark", kolor: Motyw.zielony,
+                             tlo: Motyw.zielony.opacity(0.12))
+                    }
+                }
             }
             if !r.nierozpoznane.isEmpty {
-                Text("Nie rozpoznano (sprawdzi agent): " + r.nierozpoznane.joined(separator: ", "))
-                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Sprawdzi model w punkcie:")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Motyw.wyciszony)
+                    UkladChipow {
+                        ForEach(r.nierozpoznane, id: \.self) { f in
+                            Chip(tekst: f, ikona: "sparkle", kolor: Motyw.tekst, tlo: Motyw.panel)
+                        }
+                    }
+                }
             }
-        } header: {
-            Text("Umiejętności")
-        } footer: {
-            Text("Wpisz po przecinku. To, czego apka nie rozpozna, sprawdzi lokalny model w punkcie koordynacji.")
+            przypis("Wpisz po przecinku. To, czego apka nie rozpozna, sprawdzi lokalny model w punkcie koordynacji.")
         }
+        .karta()
     }
 
     private var sekcjaCV: some View {
-        Section {
-            Button(magazyn.profil.cvNazwaPliku == nil ? "Dodaj CV (PDF)" : "Zmień CV (PDF)") {
-                pokazImporter = true
-            }
+        VStack(alignment: .leading, spacing: 12) {
+            EtykietaSekcji(tekst: "03 · CV / LinkedIn")
             if let nazwa = magazyn.profil.cvNazwaPliku {
-                HStack {
-                    Text(nazwa).lineLimit(1)
+                HStack(spacing: 10) {
+                    Image(systemName: "doc.text")
+                        .foregroundStyle(Motyw.pomaranczJasny)
+                    Text(nazwa)
+                        .font(.system(size: 14))
+                        .foregroundStyle(Motyw.cieply)
+                        .lineLimit(1)
                     Spacer()
-                    Button("Usuń", role: .destructive) {
+                    Button {
                         magazyn.profil.cvNazwaPliku = nil
                         magazyn.profil.cvTekst = nil
                         umiejetnosciZCV = []
                         komunikatCV = nil
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(Motyw.wyciszony)
                     }
-                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Usuń CV")
                 }
+                .poleLilit()
             }
+            Button {
+                pokazImporter = true
+            } label: {
+                Label(magazyn.profil.cvNazwaPliku == nil ? "Dodaj CV (PDF)" : "Zmień CV (PDF)",
+                      systemImage: "arrow.up.doc")
+            }
+            .buttonStyle(PrzyciskDrugiStyl())
+
             if let komunikatCV {
-                Text(komunikatCV).foregroundStyle(.orange)
+                Komunikat(tekst: komunikatCV, rodzaj: .ostrzezenie)
             }
             if !umiejetnosciZCV.isEmpty {
-                Text("Z CV: " + umiejetnosciZCV.map(\.nazwa).joined(separator: ", "))
-                    .foregroundStyle(.green)
+                UkladChipow {
+                    ForEach(umiejetnosciZCV) { u in
+                        Chip(tekst: u.nazwa, ikona: "doc.text.magnifyingglass", kolor: Motyw.zielony,
+                             tlo: Motyw.zielony.opacity(0.12))
+                    }
+                }
             }
-            TextField("Link do profilu LinkedIn (opcjonalnie)", text: $magazyn.profil.linkedin)
+            pole("Link do profilu LinkedIn (opcjonalnie)", $magazyn.profil.linkedin)
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-        } header: {
-            Text("CV / LinkedIn")
-        } footer: {
-            Text("Profil LinkedIn możesz zapisać jako PDF (Więcej > Zapisz jako PDF) i dodać tutaj. Bez internetu nie pobierzemy go z linku.")
+            przypis("Profil LinkedIn możesz zapisać jako PDF (Więcej > Zapisz jako PDF) i dodać tutaj. Bez internetu nie pobierzemy go z linku.")
         }
+        .karta()
     }
 
     private var sekcjaDostepnosc: some View {
-        Section("Dostępność") {
-            Picker("Transport", selection: $magazyn.profil.transport) {
-                ForEach(Transport.allCases) { t in
-                    Text(t.etykieta).tag(t)
-                }
-            }
-            Stepper("Maks. \(magazyn.profil.maxGodzinDziennie) h dziennie",
-                    value: $magazyn.profil.maxGodzinDziennie, in: 1...16)
-            Toggle("Mogę dźwigać", isOn: $magazyn.profil.mozeDzwigac)
-            Toggle("Mogę chodzić po schodach", isOn: $magazyn.profil.mozeChodzicPoSchodach)
-        }
-    }
-
-    private var sekcjaZgoda: some View {
-        Section {
-            Toggle("Zgadzam się na przetwarzanie moich danych w celu koordynacji pomocy w czasie kryzysu",
-                   isOn: $magazyn.profil.zgodaRodo)
-        } header: {
-            Text("Zgoda (wymagana)")
-        }
-    }
-
-    private var sekcjaWysylka: some View {
-        Section {
-            TextField("Adres punktu koordynacji", text: $adresSerwera)
-                .keyboardType(.URL)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            Button {
-                Task { await zapisz() }
-            } label: {
-                HStack {
-                    Text("Zapisz się")
-                    if wysylanie {
-                        Spacer()
-                        ProgressView()
+        VStack(alignment: .leading, spacing: 14) {
+            EtykietaSekcji(tekst: "04 · Dostępność")
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Transport")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Motyw.tekst)
+                UkladChipow(odstep: 8) {
+                    ForEach(Transport.allCases) { t in
+                        let wybrany = magazyn.profil.transport == t
+                        Button {
+                            magazyn.profil.transport = t
+                        } label: {
+                            Chip(tekst: t.etykieta,
+                                 kolor: wybrany ? Motyw.cieply : Motyw.tekst,
+                                 tlo: wybrany ? Motyw.braz : Motyw.panel)
+                                .overlay(Capsule().stroke(wybrany ? Motyw.pomaranczJasny.opacity(0.7) : Color.clear,
+                                                          lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }
-            .disabled(wysylanie)
-            if let komunikat {
-                Text(komunikat).foregroundStyle(.red)
+            Rectangle().fill(Motyw.linia).frame(height: 1)
+            Stepper(value: $magazyn.profil.maxGodzinDziennie, in: 1...16) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text("\(magazyn.profil.maxGodzinDziennie)")
+                        .font(.system(size: 26, weight: .light).monospacedDigit())
+                        .foregroundStyle(Motyw.krem)
+                    Text("h dziennie maks.")
+                        .font(.system(size: 14))
+                        .foregroundStyle(Motyw.tekst)
+                }
             }
-        } header: {
-            Text("Wysyłka")
-        } footer: {
-            Text("Adres laptopa koordynatora w tej samej sieci Wi-Fi, np. http://192.168.0.10:8000")
+            Rectangle().fill(Motyw.linia).frame(height: 1)
+            przelacznik("Mogę dźwigać", $magazyn.profil.mozeDzwigac)
+            przelacznik("Mogę chodzić po schodach", $magazyn.profil.mozeChodzicPoSchodach)
         }
+        .karta()
+    }
+
+    private var sekcjaZgoda: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            EtykietaSekcji(tekst: "05 · Zgoda (wymagana)")
+            przelacznik("Zgadzam się na przetwarzanie moich danych w celu koordynacji pomocy w czasie kryzysu",
+                        $magazyn.profil.zgodaRodo)
+        }
+        .karta()
+    }
+
+    private var sekcjaWysylka: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            EtykietaSekcji(tekst: "06 · Wysyłka")
+            pole("Adres punktu koordynacji", $adresSerwera)
+                .keyboardType(.URL)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            przypis("Adres laptopa koordynatora w tej samej sieci Wi-Fi, np. http://192.168.0.10:8000. Bez sieci profil i tak zapisze się w telefonie.")
+            Button {
+                Task { await zapisz() }
+            } label: {
+                HStack(spacing: 10) {
+                    if wysylanie {
+                        ProgressView().tint(Motyw.krem)
+                    }
+                    Text(wysylanie ? "Wysyłam…" : "Zapisz się")
+                    if !wysylanie {
+                        Image(systemName: "arrow.right")
+                    }
+                }
+            }
+            .buttonStyle(PrzyciskGlownyStyl())
+            .disabled(wysylanie)
+            .padding(.top, 4)
+            if let komunikat {
+                Komunikat(tekst: komunikat, rodzaj: .blad)
+            }
+        }
+        .karta()
     }
 
     // MARK: - CV

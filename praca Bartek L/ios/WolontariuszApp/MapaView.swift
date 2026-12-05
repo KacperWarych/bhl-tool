@@ -32,9 +32,9 @@ enum KategoriaMiejsca: String, CaseIterable, Identifiable {
 
     var kolor: Color {
         switch self {
-        case .punkt: return .blue
-        case .schron: return .green
-        case .szpital: return .red
+        case .punkt: return Motyw.pomarancz
+        case .schron: return Motyw.zielony
+        case .szpital: return Motyw.czerwony
         }
     }
 }
@@ -199,28 +199,61 @@ struct MapaView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                Picker("Kategoria", selection: $kategoria) {
-                    ForEach(KategoriaMiejsca.allCases) { k in Text(k.etykieta).tag(k) }
+            ZStack {
+                TloLilit()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        NaglowekEkranu(etykieta: "Mapa offline",
+                                       tytul: "Najbliższa pomoc",
+                                       podtytul: "Punkty pomocy, schrony i szpitale są w telefonie. GPS działa bez internetu.")
+                        wyborKategorii
+                        mapa
+                            .frame(height: 260)
+                            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                .stroke(Motyw.liniaMocna, lineWidth: 1))
+                        listaMiejsc
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 32)
                 }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-                .padding(.bottom, 8)
-
-                mapa
-                    .frame(height: 280)
-
-                listaMiejsc
             }
-            .navigationTitle("Mapa")
-            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.hidden, for: .navigationBar)
             .onAppear { lokalizacja.start() }
             .onDisappear { lokalizacja.stop() }
             .sheet(item: $wybrane) { m in
                 SzczegolyMiejsca(miejsce: m, lokalizacja: lokalizacja)
-                    .presentationDetents([.medium])
+                    .presentationDetents([.medium, .large])
+                    .presentationBackground(Motyw.panel)
+                    .presentationDragIndicator(.visible)
             }
         }
+    }
+
+    private var wyborKategorii: some View {
+        HStack(spacing: 6) {
+            ForEach(KategoriaMiejsca.allCases) { k in
+                let wybrana = kategoria == k
+                Button {
+                    withAnimation(.easeOut(duration: 0.2)) { kategoria = k }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: k.ikona).font(.system(size: 12))
+                        Text(k.etykieta).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    .font(.system(size: 13, weight: wybrana ? .semibold : .regular))
+                    .foregroundStyle(wybrana ? Motyw.cieply : Motyw.tekst)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity)
+                    .background(Capsule().fill(wybrana ? Motyw.braz : Color.clear))
+                    .overlay(Capsule().stroke(wybrana ? k.kolor.opacity(0.6) : Color.clear, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(4)
+        .background(Capsule().fill(Motyw.panel))
+        .overlay(Capsule().stroke(Motyw.linia, lineWidth: 1))
     }
 
     private var mapa: some View {
@@ -239,43 +272,55 @@ struct MapaView: View {
     }
 
     private var listaMiejsc: some View {
-        List {
+        VStack(alignment: .leading, spacing: 12) {
             if lokalizacja.pozycja == nil {
-                Text(lokalizacja.status == .denied || lokalizacja.status == .restricted
-                     ? "Brak zgody na lokalizację. Odległości liczone od centrum Warszawy. Włącz ją w Ustawieniach."
-                     : "Szukam pozycji GPS… (działa bez internetu, pod gołym niebem szybciej)")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                Komunikat(tekst: lokalizacja.status == .denied || lokalizacja.status == .restricted
+                          ? "Brak zgody na lokalizację. Odległości liczone od centrum Warszawy. Włącz ją w Ustawieniach."
+                          : "Szukam pozycji GPS… (działa bez internetu, pod gołym niebem szybciej)",
+                          rodzaj: .ostrzezenie)
             }
             ForEach(dane.bledy, id: \.self) { b in
-                Text(b).foregroundStyle(.red).font(.footnote)
+                Komunikat(tekst: b, rodzaj: .blad)
             }
 
-            Section("Najbliższe: \(kategoria.etykieta.lowercased())") {
-                ForEach(lista) { m in
+            EtykietaSekcji(tekst: "Najbliższe · \(kategoria.etykieta)")
+                .padding(.top, 4)
+
+            VStack(spacing: 0) {
+                ForEach(Array(lista.enumerated()), id: \.element.id) { i, m in
+                    if i > 0 {
+                        Rectangle().fill(Motyw.linia).frame(height: 1).padding(.leading, 56)
+                    }
                     Button { wybrane = m } label: {
                         WierszMiejsca(miejsce: m, od: punktOdniesienia, kierunekTelefonu: lokalizacja.kierunek)
+                            .padding(.vertical, 12)
+                            .contentShape(Rectangle())
                     }
-                    .foregroundStyle(.primary)
+                    .buttonStyle(.plain)
                 }
                 if lista.isEmpty {
-                    Text("Brak punktów w tej kategorii.").foregroundStyle(.secondary)
+                    Text("Brak punktów w tej kategorii.")
+                        .foregroundStyle(Motyw.tekst)
+                        .padding(.vertical, 12)
                 }
             }
+            .karta(wypelnienie: 14)
 
-            Section {
+            VStack(alignment: .leading, spacing: 8) {
                 Text("Bez internetu podkład mapy może się nie wczytać, ale lista, odległość i strzałka działają. "
                      + "Przed kryzysem pobierz mapę Warszawy w Apple Maps (profil > Mapy offline), "
                      + "wtedy przycisk „Prowadź” działa też bez sieci.")
                 if kategoria == .schron {
                     Text("Punkt schronienia z listy PSP nie gwarantuje, że miejsce jest otwarte. Słuchaj komunikatów służb.")
+                        .foregroundStyle(Motyw.pomaranczJasny)
                 }
                 ForEach(dane.zrodla, id: \.self) { Text("Źródło: \($0)") }
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            .font(.system(size: 12))
+            .foregroundStyle(Motyw.wyciszony)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 4)
         }
-        .listStyle(.insetGrouped)
     }
 }
 
@@ -287,25 +332,35 @@ struct WierszMiejsca: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: miejsce.kategoria.ikona)
+                .font(.system(size: 15))
                 .foregroundStyle(miejsce.kategoria.kolor)
-                .frame(width: 24)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(miejsce.nazwa).lineLimit(1)
+                .frame(width: 40, height: 40)
+                .background(Circle().fill(miejsce.kategoria.kolor.opacity(0.12)))
+                .overlay(Circle().stroke(miejsce.kategoria.kolor.opacity(0.3), lineWidth: 1))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(miejsce.nazwa)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(Motyw.krem)
+                    .lineLimit(1)
                 if !miejsce.adres.isEmpty {
-                    Text(miejsce.adres).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(miejsce.adres).font(.system(size: 12)).foregroundStyle(Motyw.tekst).lineLimit(1)
                 }
                 if !miejsce.opis.isEmpty {
-                    Text(miejsce.opis).font(.caption2).foregroundStyle(.secondary)
+                    Text(miejsce.opis).font(.system(size: 11)).foregroundStyle(Motyw.wyciszony)
                 }
                 if miejsce.przyklad {
-                    Text("PRZYKŁAD, do zmiany przez koordynatora").font(.caption2).foregroundStyle(.orange)
+                    Text("PRZYKŁAD · do zmiany przez koordynatora")
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .foregroundStyle(Motyw.pomaranczJasny)
                 }
             }
-            Spacer()
-            VStack(spacing: 2) {
+            Spacer(minLength: 8)
+            VStack(spacing: 4) {
                 StrzalkaKierunku(od: od, cel: miejsce.lokalizacja, kierunekTelefonu: kierunekTelefonu)
+                    .font(.system(size: 16))
                 Text(Nawigacja.odleglosc(od.distance(from: miejsce.lokalizacja)))
-                    .font(.caption.monospacedDigit())
+                    .font(.system(size: 12, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Motyw.cieply)
             }
         }
     }
@@ -322,7 +377,7 @@ struct StrzalkaKierunku: View {
         let azymut = Nawigacja.azymut(od: od.coordinate, cel: cel.coordinate)
         Image(systemName: "location.north.fill")
             .rotationEffect(.degrees(azymut - (kierunekTelefonu ?? 0)))
-            .foregroundStyle(.blue)
+            .foregroundStyle(Motyw.pomaranczJasny)
             .accessibilityLabel("Kierunek: \(Nawigacja.strona(azymut))")
     }
 }
@@ -336,35 +391,72 @@ struct SzczegolyMiejsca: View {
         let od = lokalizacja.pozycja ?? MapaView.centrumWarszawy
         let dystans = od.distance(from: miejsce.lokalizacja)
         let azymut = Nawigacja.azymut(od: od.coordinate, cel: miejsce.wspolrzedne)
-        VStack(spacing: 16) {
-            Label(miejsce.nazwa, systemImage: miejsce.kategoria.ikona)
-                .font(.title3.bold())
-                .foregroundStyle(miejsce.kategoria.kolor)
-                .multilineTextAlignment(.center)
-            if !miejsce.adres.isEmpty { Text(miejsce.adres) }
-            if !miejsce.opis.isEmpty { Text(miejsce.opis).foregroundStyle(.secondary) }
+        ScrollView {
+            VStack(spacing: 18) {
+                Chip(tekst: miejsce.kategoria.etykieta, ikona: miejsce.kategoria.ikona,
+                     kolor: miejsce.kategoria.kolor, tlo: miejsce.kategoria.kolor.opacity(0.12))
+                    .padding(.top, 24)
+                Text(miejsce.nazwa)
+                    .font(.system(size: 26, weight: .light))
+                    .foregroundStyle(Motyw.gradientNaglowka)
+                    .multilineTextAlignment(.center)
+                if !miejsce.adres.isEmpty {
+                    Text(miejsce.adres).font(.system(size: 15)).foregroundStyle(Motyw.cieply)
+                }
+                if !miejsce.opis.isEmpty {
+                    Text(miejsce.opis).font(.system(size: 13)).foregroundStyle(Motyw.tekst)
+                }
 
-            StrzalkaKierunku(od: od, cel: miejsce.lokalizacja, kierunekTelefonu: lokalizacja.kierunek)
-                .font(.system(size: 64))
-            Text("\(Nawigacja.odleglosc(dystans)) na \(Nawigacja.strona(azymut)), pieszo ok. \(Nawigacja.czasPieszo(dystans))")
-                .multilineTextAlignment(.center)
+                ZStack {
+                    Circle()
+                        .fill(RadialGradient(colors: [Motyw.pomarancz.opacity(0.3), .clear],
+                                             center: .center, startRadius: 0, endRadius: 70))
+                    Circle().stroke(Motyw.liniaMocna, lineWidth: 1).padding(18)
+                    StrzalkaKierunku(od: od, cel: miejsce.lokalizacja, kierunekTelefonu: lokalizacja.kierunek)
+                        .font(.system(size: 48))
+                }
+                .frame(width: 140, height: 140)
 
-            Button {
-                let cel = MKMapItem(placemark: MKPlacemark(coordinate: miejsce.wspolrzedne))
-                cel.name = miejsce.nazwa
-                _ = cel.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking])
-            } label: {
-                Label("Prowadź w Apple Maps", systemImage: "figure.walk")
-                    .frame(maxWidth: .infinity)
+                HStack(spacing: 0) {
+                    daneLiczba(Nawigacja.odleglosc(dystans), "odległość")
+                    Rectangle().fill(Motyw.linia).frame(width: 1, height: 36)
+                    daneLiczba(Nawigacja.czasPieszo(dystans), "pieszo")
+                }
+                Text("Kierunek: \(Nawigacja.strona(azymut))")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Motyw.tekst)
+
+                Button {
+                    let cel = MKMapItem(placemark: MKPlacemark(coordinate: miejsce.wspolrzedne))
+                    cel.name = miejsce.nazwa
+                    _ = cel.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking])
+                } label: {
+                    Label("Prowadź w Apple Maps", systemImage: "figure.walk")
+                }
+                .buttonStyle(PrzyciskGlownyStyl())
+
+                Text("Bez internetu prowadzenie działa, jeśli wcześniej pobrano mapę Warszawy offline w Apple Maps.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Motyw.wyciszony)
+                    .multilineTextAlignment(.center)
             }
-            .buttonStyle(.borderedProminent)
-
-            Text("Bez internetu prowadzenie działa, jeśli wcześniej pobrano mapę Warszawy offline w Apple Maps.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 24)
         }
-        .padding()
+        .background(TloLilit())
+    }
+
+    private func daneLiczba(_ wartosc: String, _ podpis: String) -> some View {
+        VStack(spacing: 2) {
+            Text(wartosc)
+                .font(.system(size: 22, weight: .light).monospacedDigit())
+                .foregroundStyle(Motyw.krem)
+            Text(podpis.uppercased())
+                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                .tracking(1.2)
+                .foregroundStyle(Motyw.wyciszony)
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 

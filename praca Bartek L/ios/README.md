@@ -8,6 +8,12 @@ Zakładki:
 - **Mapa**: najbliższe punkty pomocy (tam, gdzie stoi laptop koordynatora), schrony i szpitale; odległość, strzałka kierunku,
   prowadzenie pieszo w Apple Maps.
 
+## Wygląd
+
+Ciemny motyw z pomarańczowym akcentem, zawsze tryb ciemny (oszczędza baterię na OLED-zie, co w blackoucie się liczy).
+Kolory, karty, pigułki i przyciski są w jednym pliku: `WolontariuszApp/Motyw.swift`. Podgląd: `ios/podglad_designu.png`
+(makieta w HTML, nie zrzut z symulatora).
+
 ## Uruchomienie na iPhonie
 
 Potrzebne: Mac z Xcode 16 lub nowszym, iPhone z iOS 17+, kabel, konto Apple (darmowe wystarczy).

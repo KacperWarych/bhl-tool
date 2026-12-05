@@ -37,64 +37,92 @@ struct KartaView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
+            ZStack {
+                TloLilit()
                 if magazyn.profil.dataZapisu == nil {
-                    VStack(spacing: 12) {
-                        Image(systemName: "qrcode")
-                            .font(.system(size: 60))
-                            .foregroundStyle(.secondary)
-                        Text("Najpierw zapisz się w zakładce Zapis")
-                            .font(.headline)
-                            .multilineTextAlignment(.center)
-                    }
-                    .padding()
+                    pusto
                 } else {
                     karta
                 }
             }
-            .navigationTitle("Moja karta")
+            .toolbar(.hidden, for: .navigationBar)
         }
+    }
+
+    private var pusto: some View {
+        VStack(spacing: 18) {
+            ZStack {
+                Circle()
+                    .fill(RadialGradient(colors: [Motyw.pomarancz.opacity(0.35), .clear],
+                                         center: .center, startRadius: 0, endRadius: 80))
+                    .frame(width: 160, height: 160)
+                Image(systemName: "qrcode")
+                    .font(.system(size: 56, weight: .ultraLight))
+                    .foregroundStyle(Motyw.gradientNaglowka)
+            }
+            Text("Tu pojawi się Twoja karta")
+                .font(.system(size: 24, weight: .light))
+                .foregroundStyle(Motyw.gradientNaglowka)
+            Text("Najpierw zapisz się w zakładce Zapis.")
+                .font(.system(size: 15))
+                .foregroundStyle(Motyw.tekst)
+        }
+        .multilineTextAlignment(.center)
+        .padding(32)
     }
 
     private var karta: some View {
         let profil = magazyn.profil
         return ScrollView {
-            VStack(spacing: 16) {
-                if let obraz = Self.generujQR(KodQR(profil: profil).json) {
-                    Image(uiImage: obraz)
-                        .interpolation(.none)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(maxWidth: 320)
-                        .padding(12)
-                        .background(Color.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                } else {
-                    Text("Nie udało się wygenerować kodu QR.").foregroundStyle(.red)
-                }
+            VStack(alignment: .leading, spacing: 18) {
+                NaglowekEkranu(etykieta: "Karta wolontariusza",
+                               tytul: "\(profil.imie) \(profil.nazwisko)",
+                               podtytul: profil.dzielnica.isEmpty ? nil : profil.dzielnica)
 
-                Text("\(profil.imie) \(profil.nazwisko)")
-                    .font(.title2.bold())
+                // Kod QR na białym tle w ciemnej karcie z poświatą: skaner potrzebuje kontrastu.
+                VStack(spacing: 14) {
+                    if let obraz = Self.generujQR(KodQR(profil: profil).json) {
+                        Image(uiImage: obraz)
+                            .interpolation(.none)
+                            .resizable()
+                            .scaledToFit()
+                            .padding(14)
+                            .background(Color.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .shadow(color: Motyw.pomarancz.opacity(0.35), radius: 30, x: 0, y: 10)
+                            .frame(maxWidth: 300)
+                    } else {
+                        Komunikat(tekst: "Nie udało się wygenerować kodu QR.", rodzaj: .blad)
+                    }
+                    HStack(spacing: 8) {
+                        Circle()
+                            .fill(profil.wyslano ? Motyw.zielony : Motyw.pomaranczJasny)
+                            .frame(width: 7, height: 7)
+                        Text(profil.wyslano ? "Wysłano do punktu koordynacji" : "Zapisano tylko w telefonie")
+                            .font(.system(size: 12, weight: .medium, design: .monospaced))
+                            .foregroundStyle(profil.wyslano ? Motyw.zielony : Motyw.pomaranczJasny)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .karta(promien: 24, wypelnienie: 22)
 
                 if !profil.umiejetnosci.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(profil.umiejetnosci) { u in
-                            Label(u.nazwa, systemImage: "checkmark.circle")
+                    VStack(alignment: .leading, spacing: 12) {
+                        EtykietaSekcji(tekst: "Umiejętności")
+                        UkladChipow {
+                            ForEach(profil.umiejetnosci) { u in
+                                Chip(tekst: u.nazwa, ikona: "checkmark")
+                            }
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .karta()
                 }
 
-                Label(profil.wyslano ? "Wysłano do punktu koordynacji" : "Zapisano tylko w telefonie",
-                      systemImage: profil.wyslano ? "checkmark.icloud" : "iphone")
-                    .foregroundStyle(profil.wyslano ? Color.green : Color.orange)
-
-                Text("Pokaż ten kod w punkcie. Działa bez internetu. Zrób zrzut ekranu na wypadek rozładowanego telefonu.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+                Komunikat(tekst: "Pokaż ten kod w punkcie. Działa bez internetu. Zrób zrzut ekranu na wypadek rozładowanego telefonu.")
+                    .padding(.horizontal, 4)
             }
-            .padding()
+            .padding(.horizontal, 20)
+            .padding(.bottom, 32)
         }
     }
 
