@@ -12,6 +12,7 @@ on:
       - ".github/workflows/lilit-ios.yml"
       - "!praca Bartek L/ios/ci/wynik.txt"
       - "!praca Bartek L/ios/ci/zrzuty/**"
+      - "!praca Bartek L/**/*.md"
   workflow_dispatch:
 
 permissions:

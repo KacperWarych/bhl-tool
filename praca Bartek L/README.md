@@ -81,7 +81,8 @@ wynik = normalizuj_profil(katalog, "kurs pierwszej pomocy, prawko", cv_tekst, ll
 
 Kod i gotowy projekt Xcode: `ios/Lilit.xcodeproj` (iOS 17+, Swift 5). Zakładki: Zapis, Moja karta (QR), Mapa
 (punkty pomocy, schrony, szpitale, odległość, strzałka, prowadzenie w Apple Maps; działa bez internetu poza podkładem mapy).
-Instrukcja uruchomienia na telefonie: `ios/README.md`. **Kod Swift nie był jeszcze kompilowany** (pisany w Linuksie).
+Instrukcja uruchomienia na telefonie: `ios/README.md`. Kompiluje się w GitHub Actions na macOS (wynik: `ios/ci/wynik.txt`,
+zrzuty: `ios/ci/zrzuty/`).
 
 Wysyłka profilu na serwer przez Wi-Fi jest opcjonalna: bez serwera profil zostaje w telefonie, a kod QR zawiera skrót profilu,
 więc check-in w punkcie działa bez sieci.
@@ -107,7 +108,7 @@ Modele, których nie było na dysku, sam pobiera i po teście usuwa (`--zostaw`,
 
 ## Do zrobienia
 
-- [ ] Uruchomić apkę w Xcode i poprawić ewentualne błędy kompilacji (`ios/README.md`).
+- [ ] Wgrać apkę na iPhone'a z Maca (`ios/README.md`).
 - [ ] Wpisać prawdziwe punkty koordynacji w `shared/mapa/punkty_koordynacji.json`.
 - [ ] Rejestr osób potrzebujących pomocy (adresy, piętro, winda, kto mieszka, czym grzeją, czujnik czadu): tylko na laptopie
       koordynatora (RODO), po stronie agenta.

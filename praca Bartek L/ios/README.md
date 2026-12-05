@@ -14,6 +14,12 @@ Ciemny motyw z pomarańczowym akcentem, zawsze tryb ciemny (oszczędza baterię 
 Kolory, karty, pigułki i przyciski są w jednym pliku: `WolontariuszApp/Motyw.swift`. Podgląd: `ios/podglad_designu.png`
 (makieta w HTML, nie zrzut z symulatora).
 
+## Kompilacja w chmurze (bez Maca)
+
+Każdy push na branch `claude/magical-davinci-xbmf21` kompiluje apkę na Macu GitHuba (`.github/workflows/lilit-ios.yml`,
+skrypt `ios/ci/zbuduj_i_zrzuty.sh`). Wynik ląduje w `ios/ci/wynik.txt`, zrzuty z symulatora w `ios/ci/zrzuty/`.
+Pierwsza kompilacja 5.12 (Xcode 26.3): OK, bez ostrzeżeń, wszystkie zakładki się uruchamiają.
+
 ## Uruchomienie na iPhonie
 
 Potrzebne: Mac z Xcode 16 lub nowszym, iPhone z iOS 17+, kabel, konto Apple (darmowe wystarczy).
@@ -49,7 +55,7 @@ Punkt schronienia na liście PSP nie gwarantuje, że miejsce jest otwarte ani il
 
 ## Gdy coś nie działa
 
-- **Błędy kompilacji**: kod był pisany bez kompilatora (w Linuksie). Wklej błąd z Xcode, poprawię.
+- **Błędy kompilacji**: w CI kompiluje się na Xcode 26.3; na starszym Xcode 16 mogą wyjść drobne różnice. Wklej błąd, poprawię.
 - **Projekt się nie otwiera**: utwórz nowy projekt (iOS App, SwiftUI, nazwa Lilit), usuń wygenerowane `ContentView.swift`
   i plik z `@main`, przeciągnij do niego folder `ios/WolontariuszApp` i folder `shared` (zaznacz „Copy items if needed” wyłączone,
   target Lilit zaznaczony), a w Info dodaj klucze z `ios/Info.plist`.

@@ -52,7 +52,7 @@ benchmark/benchmark_modeli.py               # porównanie modeli Ollamy na promp
 ### 1. Projekt Xcode (gotowy)
 - `ios/Lilit.xcodeproj` (Xcode 16+, synchronizowane foldery: `ios/WolontariuszApp` + `shared`), iOS 17+, Swift 5,
   nazwa na ekranie „Lilit”, bundle id `pl.bhl.lilit`. Klucze Info (ATS, sieć lokalna, lokalizacja) w `ios/Info.plist`.
-- Instrukcja uruchomienia na iPhonie: `ios/README.md`. Nieskompilowane do pierwszego Run w Xcode.
+- Instrukcja uruchomienia na iPhonie: `ios/README.md`. Kompiluje się w GitHub Actions na macOS (`.github/workflows/lilit-ios.yml`, wynik `ios/ci/wynik.txt`).
 
 ### 2. `RejestracjaView.swift` (napisane, nieskompilowane)
 Sygnatura: `struct RejestracjaView: View { let poWyslaniu: () -> Void }`, korzysta z `@EnvironmentObject var magazyn: MagazynProfilu`.
