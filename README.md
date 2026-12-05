@@ -19,6 +19,8 @@ Implemented so far (tickets in `.scratch/volunteer-coordinator/issues/`):
 - 11: offline coordinator chat with allowlisted, audited tools and separate human acceptance
 - 12: editable Polish voice intake drafts and approved announcement WAV generation with optional local runtimes
 - 13: encrypted offline runner diffs, field merges, shared safety visits and read-only HQ
+- 14: black-and-white printable rosters, route sheets and pending checks; paper re-entry with flagged limit breaches
+- 15: tabletop simulation (synthetic city, model off and on a battery budget), metrics, worked examples 1–6 as tests, scale report and staff-adopted check intervals
 
 ## Requirements
 
@@ -992,3 +994,59 @@ DNS forbidden. They do not measure USB hardware reliability, independently audit
 cryptography, or verify deployed laptop clocks/passphrase custody. Actual HTTP
 listening requires a separate socket-bind check; in-process requests do not
 establish that a listening server is available.
+
+## Ticket 14: paper fallback
+
+Every page prints in black and white: navigation, forms and buttons are hidden,
+all text and borders print black on white, and nothing depends on colour (alerts
+carry a heavy border and bold text). Three views are made for paper:
+
+- `/print/roster`: assigned and started tasks with the crew (pairs marked `PAIR:`
+  with both names and contacts), planned times, recorded check-out and expected
+  return, the fuel maximum for driver trips, and empty write-in columns (out at,
+  back at, done / not done, reason, staff initials). It also lists active shift
+  pairs and each volunteer's current limit figures and the hard limits in words.
+- `/tasks/<id>/route`: the volunteer route sheet. It shows the crew and time
+  block, has write-in result and time columns per address and a box for the task
+  result. It still shows only address, name and needs category.
+- `/print/pending`: round addresses and registry people still to check, oldest
+  check first, with the due time (24 h, or the interval a staff member adopted in ticket 15), plus the open emergency relay list.
+
+On restart, staff re-enter each confirmation on `/paper` (or with the CLI) using
+the times written on the sheet:
+
+```sh
+# Checked out on paper (task was still "assigned" when the laptop went off):
+python3 -m coordinator --db data/point-a.sqlite reenter PA-T0004 done \
+  --checked-out-at 2026-12-06T10:00 --returned-at 2026-12-06T13:40 --paper-ref "sheet 3" --as ewa
+# Checked out live, confirmation on paper:
+python3 -m coordinator --db data/point-a.sqlite reenter PA-T0005 not_done \
+  --returned-at 2026-12-06T11:10 --reason "no answer at the door" --as ewa
+```
+
+Re-entry runs the same write path as live entry (check-out, overdue alerts,
+fuel settlement, confirmation, requeue, visits and escalations), with the clock
+set to the paper times. Fatigue, fuel and escalations therefore come out exactly
+as if staff had entered the result at that moment. The paper record and who
+entered it, and when, go into the audit log (`paper.reentered`). Two restart
+effects are reconciled:
+
+- overdue alerts the restart raised that are due after the paper return time
+  are cleared by the confirmation, as a live return would have done;
+- a SEN-1 ">24 h unchecked" escalation raised on restart is resolved, naming the
+  paper check, only when the paper shows a *done* check inside the 24 h. A late
+  or failed check keeps the escalation.
+
+What happened on paper cannot be refused afterwards. Limits that live entry
+would have blocked are recorded as they happened and flagged in
+`paper_breaches` (shown on `/paper`, printed by the CLI as `LIMIT BREACH`, and
+logged as `paper.limit_breach`). The checks cover energy, cold per shift and
+rest, cold per day, 10 h in 24 h, rest days, heavy tasks in a row,
+availability, overlapping work, late returns (with the alerts raised at their due
+times) and fuel used beyond the reservation. The excess fuel comes off the
+driver's account. A volunteer who never left is recorded as a refusal, not
+re-entered.
+
+```sh
+python3 -m unittest tests.test_paper
+```

@@ -27,7 +27,15 @@ STYLE = """body{font-family:system-ui,sans-serif;max-width:1000px;margin:1em aut
 table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:4px;text-align:left;vertical-align:top}
 .err{background:#fdd;border:2px solid #a00;padding:.5em}.ok{background:#dfd;padding:.5em}
 fieldset{margin:.5em 0}label{display:inline-block;margin:2px 8px 2px 0}nav a{margin-right:1em}
-@media print{nav,form{display:none}}"""
+.write{min-width:6em;height:1.6em}.box{border:1px solid #999;padding:.5em;margin:.5em 0}
+@media print{nav,form,button,.noprint{display:none!important}
+*{color:#000!important;background:#fff!important;box-shadow:none!important}
+body{max-width:none;margin:0;padding:0;font:11pt/1.35 Georgia,'Times New Roman',serif}
+td,th{border:1px solid #000}th{font-weight:bold;border-bottom:2px solid #000}
+.err{border:2px solid #000;font-weight:bold}.ok,.box{border:1px solid #000}a{text-decoration:none}
+tr,.box{page-break-inside:avoid}h1,h2{page-break-after:avoid}.write{height:2.2em}}"""
+# Ticket 14: every page prints in black and white. Nothing relies on colour alone:
+# alerts carry a heavy border and bold text, and write-in cells stay empty and tall.
 
 
 class Response:
@@ -48,7 +56,7 @@ def page(title: str, body: str, c: Coordinator = None, error: str = "") -> str:
     err = f'<p class="err" role="alert">{_e(error)}</p>' if error else ""
     return (f"<!doctype html><html><head><meta charset='utf-8'><title>{_e(title)}</title>"
             f"<style>{STYLE}</style></head><body><nav><strong>BHL coordinator</strong> {point} | "
-            "<a href='/tasks'>Tasks</a><a href='/queue'>Queue</a><a href='/volunteers'>Volunteers</a><a href='/audit'>Audit log</a><a href='/needs'>Needs registry</a><a href='/fuel'>Fuel ledger</a><a href='/procedures'>Procedures</a><a href='/agent'>Coordinator chat</a><a href='/voice'>Voice and announcements</a><a href='/sync'>Point sync</a>"
+            "<a href='/tasks'>Tasks</a><a href='/queue'>Queue</a><a href='/volunteers'>Volunteers</a><a href='/audit'>Audit log</a><a href='/needs'>Needs registry</a><a href='/fuel'>Fuel ledger</a><a href='/procedures'>Procedures</a><a href='/agent'>Coordinator chat</a><a href='/voice'>Voice and announcements</a><a href='/sync'>Point sync</a><a href='/paper'>Paper fallback</a>"
             f"</nav><h1>{_e(title)}</h1>{err}{alert_html}{body}</body></html>")
 
 
@@ -287,6 +295,9 @@ def task_page(c: Coordinator, tid: str, staff: str, error: str = "") -> str:
         if t["status"] in ("open", "proposed"):
             body += (f"<form method='post' action='/tasks/{_e(tid)}/propose'>{staff_field(staff)}"
                      "<button>Run eligibility check and propose candidates</button></form>")
+            body += (f"<form method='post' action='/tasks/{_e(tid)}/withdraw'>{staff_field(staff)}"
+                     "<label>reason <input name='reason' required></label>"
+                     " <button>Withdraw (nobody took it; plan the work again)</button></form>")
         if proposal and t["status"] == "proposed":
             proposed = json.loads(proposal["candidates"])
             ranking = json.loads(proposal["ranking"] or "{}")
@@ -484,8 +495,16 @@ def needs_page(c, staff):
                       for key, maximum in (('age', 130), ('floor', 100)))
     fields += _select('category', CATEGORIES) + _select('health', HEALTH_LEVELS)
     fields += _select('living_alone', ('yes', 'no')) + _select('check_type', ('SEN-1', 'SEN-2'))
+    policy = c.check_policy()
+    intervals = ("<p>Check intervals: every SEN-1 person within 24 h (no check policy adopted). "
+                 "Run <code>scale-report</code> for a recommendation.</p>" if not policy else
+                 "<p>Check policy adopted by " + _e(policy['adopted_by']) + " at " + _e(policy['adopted_at']) + ": "
+                 + "; ".join(f"{_e(t['name'])} (priority ≥{t['min_priority']}) every {t['hours']} h" for t in policy['tiers'])
+                 + ". SEN-2 stays at 24 h." + (" Paused in batch planning: " + _e(", ".join(policy['dropped_types']))
+                                                if policy['dropped_types'] else "") + "</p>")
     return page('Needs registry (staff)',
         "<p>Record logistical vulnerability levels only. Do not enter diagnoses. Priority is a local logistics score, not medical triage.</p>"
+        + intervals +
         "<p><a href='/volunteer-needs'>Volunteer sheet: address, name and category only</a></p>"
         f"<form method='post' action='/needs'>{staff_field(staff)}{fields}"
         "<label>Last checked <input name='last_checked_at' type='datetime-local'></label><button>Register need</button></form>"
@@ -495,15 +514,131 @@ def needs_page(c, staff):
 
 def volunteer_sheet(c, tid=None):
     # Standalone output: no staff navigation, audit payloads, priority or risk fields.
+    header = paper = ""
     if tid:
+        t = c.get_task(tid)
         needs = [c.get_need(a['need_id']) if a['need_id'] else
                  dict(address=a['address'], name='', category='welfare_check') for a in c.addresses(tid)]
+        members = c.current_assignments(tid) if t['assigned_volunteer_id'] else []
+        crew = ' + '.join(f"{m['volunteer_id']} {c.get_volunteer(m['volunteer_id']).name}" for m in members)
+        header = (f"<p class='box'><strong>Route sheet {_e(tid)}</strong>: {_e(t['type_id'])} "
+                  f"{_e(CATALOG[t['type_id']].name)}<br>Where: {_e(_where(t))}<br>"
+                  f"When: {_e(t['starts_at'])} to {_e(t['ends_at'])}<br>Crew: {_e(crew or 'not yet assigned')}</p>")
+        paper = ("<div class='box'><p><strong>Write on this sheet:</strong> checked out at ______ "
+                 "returned at ______ result: DONE / NOT DONE ______ reason ________________________ "
+                 "fuel used (l) ______ staff initials ______</p>"
+                 "<p>Not answering, unwell or beyond your competence: stop and tell the point at once; staff "
+                 "relay it to the emergency services. Never enter a flat without consent.</p></div>")
     else:
         needs = c.volunteer_needs()
-    rows = ''.join(f"<tr><td>{_e(n['address'])}</td><td>{_e(n['name'])}</td><td>{_e(n['category'])}</td></tr>" for n in needs)
-    return ("<!doctype html><html><head><meta charset='utf-8'><title>Volunteer needs sheet</title></head>"
-            "<body><h1>Volunteer needs sheet</h1><table><tr><th>Address</th><th>Name</th><th>Needs category</th></tr>"
-            + rows + '</table></body></html>')
+    cols = "<th>Visit result (checked / no answer / unwell / beyond competence)</th><th>Time</th>" if tid else ""
+    blank = "<td class='write'></td><td class='write'></td>" if tid else ""
+    rows = ''.join(f"<tr><td>{_e(n['address'])}</td><td>{_e(n['name'])}</td><td>{_e(n['category'])}</td>{blank}</tr>"
+                   for n in needs)
+    return (f"<!doctype html><html><head><meta charset='utf-8'><title>Volunteer needs sheet</title>"
+            f"<style>{STYLE}</style></head><body><h1>Volunteer needs sheet</h1>{header}"
+            f"<table><tr><th>Address</th><th>Name</th><th>Needs category</th>{cols}</tr>"
+            + rows + '</table>' + paper + '</body></html>')
+
+
+# -- paper fallback (ticket 14) ---------------------------------------------------
+def print_roster_page(c: Coordinator) -> str:
+    rows = ""
+    for r in c.paper_roster():
+        t, tt = r['task'], r['ttype']
+        crew = "<br>".join(f"{_e(v.id)} {_e(v.name)} ({_e(v.contact)})" for v in r['members'])
+        if len(r['members']) == 2:
+            crew = "PAIR: " + crew
+        fuel = f"{r['fuel_reserved_litres']:g} l max" if r['fuel_reserved_litres'] else ""
+        rows += (f"<tr><td>{_e(t['id'])}</td><td>{_e(tt.id)} {_e(tt.name)} ({_e(tt.effort)})</td>"
+                 f"<td>{_e(_where(t))}</td><td>{_e(t['starts_at'])} to {_e(t['ends_at'])}</td><td>{crew}</td>"
+                 f"<td>{_e(r['checked_out_at'] or '')}</td><td>{_e(r['expected_return_at'] or '')}</td><td>{_e(fuel)}</td>"
+                 + "<td class='write'></td>" * 5 + "</tr>")
+    limits = "".join(
+        f"<tr><td>{_e(v.id)}</td><td>{_e(v.name)}</td><td>{_e(f['energy'] if f['energy'] is not None else 'no check-in')}</td>"
+        f"<td>{f['hours_worked_24h']:g}</td><td>{f['hours_in_cold_today']:g}</td><td>{f['heavy_tasks_today']}</td>"
+        f"<td>{_e(f['last_warm_rest_at'] or 'none')}</td><td>{min(4.0, v.cold_tolerance_hours):g}</td></tr>"
+        for v in c.list_volunteers() for f in [c.fatigue_status(v.id)])
+    pairs = "".join(f"<tr><td>{p['id']}</td><td>{_e(p['first_id'])} + {_e(p['second_id'])}</td>"
+                    f"<td>{_e(p['starts_at'])} to {_e(p['ends_at'])}</td></tr>" for p in c.conn.execute(
+                        "SELECT p.* FROM shift_pairs p LEFT JOIN pair_ends e ON e.pair_id=p.id"
+                        " WHERE e.pair_id IS NULL ORDER BY p.starts_at, p.id"))
+    body = (f"<p>Printed {_e(c.clock().isoformat(timespec='minutes'))}. Use this sheet while the laptop is off, "
+            "then re-enter each line on the Paper fallback page.</p>"
+            "<table><tr><th>Task</th><th>Type</th><th>Where</th><th>Planned</th><th>Crew (contact)</th>"
+            "<th>Out at</th><th>Expected back</th><th>Fuel</th><th>Out at (paper)</th><th>Back at</th>"
+            "<th>Done / not done</th><th>Reason</th><th>Staff initials</th></tr>" + rows + "</table>"
+            "<h2>Shift pairs</h2><p>Pairs stay together for the whole shift. If one partner returns, the other "
+            "stops the round and returns too.</p><table><tr><th>Pair</th><th>Members</th><th>Shift</th></tr>"
+            + pairs + "</table>"
+            "<h2>Limits to keep on paper</h2><p>Hard limits: at most 4 h in the cold per shift (or the "
+            "volunteer's own lower tolerance), then at least 1 h warm rest with a hot meal; 8 h cold per day; "
+            "10 h worked in 24 h; after 2 heavy tasks the next is light; energy 2 or less: no heavy tasks; "
+            "energy 1: seated tasks only. Not back 30 min after the expected return: tell the point lead; "
+            "30 min later: the emergency services.</p>"
+            "<table><tr><th>ID</th><th>Name</th><th>Energy (est.)</th><th>Worked last 24 h</th>"
+            "<th>Cold today (h)</th><th>Heavy today</th><th>Last warm rest</th><th>Cold cap (h)</th></tr>"
+            + limits + "</table>")
+    return page("Shift roster (print)", body, c)
+
+
+def print_pending_page(c: Coordinator) -> str:
+    rows = "".join(f"<tr><td>{_e(p['due_by'])}</td><td>{_e(p['type_id'])}</td><td>{_e(p['address'])}</td>"
+                   f"<td>{_e(p['name'])}</td><td>{_e(p['category'])}</td><td>{_e(p['last_checked_at'] or 'unknown')}</td>"
+                   f"<td>{_e(p['source'])}</td><td class='write'></td><td class='write'></td></tr>"
+                   for p in c.pending_checks())
+    relay = "".join(f"<li>{_e(r.get('address', ''))} {_e(r.get('name', ''))}: {_e(r['reason'])}</li>"
+                    for r in c.escalations())
+    body = (f"<p>Printed {_e(c.clock().isoformat(timespec='minutes'))}. Oldest check first. A SEN-1 person "
+            "not checked by the due time goes to the emergency services relay.</p>"
+            "<table><tr><th>Due by</th><th>Check</th><th>Address</th><th>Name</th><th>Category</th>"
+            "<th>Last checked</th><th>Round / registry</th><th>Result</th><th>Time</th></tr>" + rows + "</table>"
+            "<h2>Emergency services relay (open)</h2><ul>" + (relay or "<li>None open.</li>") + "</ul>")
+    return page("Pending checks (print)", body, c)
+
+
+def paper_page(c: Coordinator, staff: str, error: str = "", result=None) -> str:
+    forms = ""
+    for t in c.awaiting_confirmation():
+        members = ", ".join(a['volunteer_id'] for a in c.current_assignments(t['id']))
+        started = t['status'] == 'in_progress'
+        co = c.checkout(t['id']) if started else None
+        out = (f"Checked out live at {_e(co['checked_out_at'])}" if started else
+               "<label>Checked out at (paper) <input type='datetime-local' name='checked_out_at' required></label>"
+               "<label>Expected return (optional) <input type='datetime-local' name='expected_return'></label>")
+        forms += (f"<form method='post' action='/paper/{_e(t['id'])}/reenter' class='box'>"
+                  f"<p><strong>{_e(t['id'])}</strong> {_e(t['type_id'])} {_e(_where(t))}; {_e(t['status'])}; "
+                  f"crew {_e(members)}</p>{staff_field(staff)}<p>{out}"
+                  "<label>Returned at (paper) <input type='datetime-local' name='returned_at' required></label></p>"
+                  "<p><label>Result <select name='outcome'><option value='done'>done</option>"
+                  "<option value='not_done'>not done</option></select></label>"
+                  "<label>Reason (required for not done) <input name='reason' size='30'></label>"
+                  + fuel_used_field(t) +
+                  "<label>Paper sheet reference <input name='paper_ref' size='12'></label>"
+                  "<button>Re-enter confirmation</button></p></form>")
+    breaches = "".join(f"<tr><td>{_e(b['task_id'])}</td><td>{_e(b['volunteer_id'])}</td><td>{_e(b['rule'])}</td>"
+                       f"<td>{_e(b['detail'])}</td><td>{_e(b['returned_at'])}</td><td>{_e(b['entered_by'])}</td></tr>"
+                       for b in c.paper_breaches())
+    done = "".join(f"<tr><td>{_e(r['task_id'])}</td><td>{_e(r['outcome'])}</td><td>{_e(r['reason'])}</td>"
+                   f"<td>{_e(r['checked_out_at'])}</td><td>{_e(r['returned_at'])}</td><td>{_e(r['paper_ref'])}</td>"
+                   f"<td>{_e(r['entered_by'])} at {_e(r['entered_at'])}</td></tr>" for r in c.paper_reentries())
+    note = ""
+    if result:
+        note = (f"<p class='{'err' if result['breaches'] else 'ok'}' role='status'>Re-entered. "
+                f"{len(result['breaches'])} limit breach(es) flagged.</p>")
+    body = (note + "<h2>Print before the laptop goes off</h2><ul>"
+            "<li><a href='/print/roster'>Shift roster with pairs, limits and write-in columns</a></li>"
+            "<li><a href='/print/pending'>Pending checks and the open relay list</a></li>"
+            "<li>Route sheets: open a round task and choose Volunteer route sheet.</li></ul>"
+            "<h2>Re-enter confirmations from paper</h2><p>Enter the times written on the sheet. The result "
+            "is recorded as if entered live then: fatigue, fuel, overdue alerts and escalations follow the same "
+            "rules. Limits the paper work broke cannot be refused afterwards; they are flagged below. A volunteer "
+            "who never left: record a refusal on the task page instead.</p>" + (forms or "<p>Nothing awaiting confirmation.</p>")
+            + "<h2>Flagged limit breaches found on re-entry</h2><table><tr><th>Task</th><th>Volunteer</th>"
+            "<th>Rule</th><th>Detail</th><th>Paper return</th><th>Entered by</th></tr>" + breaches + "</table>"
+            "<h2>Re-entered confirmations</h2><table><tr><th>Task</th><th>Result</th><th>Reason</th><th>Out</th>"
+            "<th>Back</th><th>Sheet</th><th>Entered</th></tr>" + done + "</table>")
+    return page("Paper fallback", body, c, error)
 
 
 def audit_page(c: Coordinator) -> str:
@@ -681,6 +816,12 @@ def route(c: Coordinator, method: str, path: str, form, staff: str) -> Response:
                 return Response(fuel_page(c, staff))
             if parts == ['needs']:
                 return Response(needs_page(c, staff))
+            if parts == ['paper']:
+                return Response(paper_page(c, staff))
+            if parts == ['print', 'roster']:
+                return Response(print_roster_page(c))
+            if parts == ['print', 'pending']:
+                return Response(print_pending_page(c))
             if parts == ['volunteer-needs']:
                 return Response(volunteer_sheet(c))
             if len(parts) == 3 and parts[0] == 'tasks' and parts[2] == 'route':
@@ -751,6 +892,12 @@ def route(c: Coordinator, method: str, path: str, form, staff: str) -> Response:
             if len(parts) == 3 and parts[0] == 'escalations' and parts[2] == 'resolve':
                 c.resolve_escalation(parts[1], staff, value('confirmation'))
                 return redirect('/queue', staff)
+            if len(parts) == 3 and parts[0] == 'paper' and parts[2] == 'reenter':
+                result = c.reenter_confirmation(
+                    parts[1], staff, value('outcome'), returned_at=value('returned_at'), reason=value('reason'),
+                    checked_out_at=value('checked_out_at'), expected_return=value('expected_return'),
+                    fuel_used_litres=value('fuel_used_litres'), paper_ref=value('paper_ref'))
+                return Response(paper_page(c, staff, result=result))
             if parts == ['batch']:
                 c.run_batches()
                 return redirect('/queue', staff)
@@ -799,6 +946,8 @@ def route(c: Coordinator, method: str, path: str, form, staff: str) -> Response:
                     c.mark_not_done(tid, staff, (form.get("reason") or [""])[0], value("fuel_used_litres"))
                 elif action == "refuse":
                     c.refuse(tid, vid, staff, (form.get("reason") or [""])[0])
+                elif action == "withdraw":
+                    c.withdraw(tid, staff, value("reason"))
                 else:
                     return Response(page("Not found", "", c), "404 Not Found")
                 return redirect(f"/tasks/{quote(tid)}", staff)
@@ -814,6 +963,8 @@ def _form_error(c, parts, form, staff, message, status) -> Response:
         return Response(voice_page(c, staff, message, (form.get('text') or [''])[0]), status)
     if parts == ["volunteers"]:
         return Response(volunteers_page(c, staff, message, form), status)
+    if parts and parts[0] == 'paper':
+        return Response(paper_page(c, staff, message), status)
     if parts == ["tasks"]:
         return Response(tasks_page(c, staff, message, form), status)
     if len(parts) >= 2 and parts[0] == "tasks":

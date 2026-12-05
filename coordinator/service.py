@@ -15,6 +15,8 @@ from typing import Callable, Dict, Iterable, List, Optional
 
 from . import db, fatigue
 from .sync import SyncOperations
+from .paper import PaperOperations
+from .scale import CheckPolicyOperations
 from .voice import VoiceOperations
 from .procedures import ProcedureOperations
 from .local_llm import LocalRanker, ModelUnavailable, validate_output
@@ -79,7 +81,7 @@ def _required_bool(value, field: str) -> bool:
     raise CoordinatorError(f"{field} is required (yes or no)")
 
 
-class Coordinator(SyncOperations, VoiceOperations, ProcedureOperations, FuelOperations, NeedsOperations, PriorityOperations, PairOperations):
+class Coordinator(CheckPolicyOperations, PaperOperations, SyncOperations, VoiceOperations, ProcedureOperations, FuelOperations, NeedsOperations, PriorityOperations, PairOperations):
     def __init__(self, conn: sqlite3.Connection, clock: Callable[[], datetime] = datetime.now):
         if not db.is_initialized(conn):
             raise CoordinatorError("database is not initialised; run the init command first")
@@ -579,25 +581,31 @@ class Coordinator(SyncOperations, VoiceOperations, ProcedureOperations, FuelOper
             " WHERE (o.id IS NULL AND t.status = 'in_progress') OR (o.reason='pair_broken' AND vr.assignment_id IS NULL)"
             " ORDER BY co.expected_return_at, co.id").fetchall()
         for co in out:
-            expected = datetime.fromisoformat(co["expected_return_at"])
-            due = {"point_lead": expected + fatigue.OVERDUE_AFTER,
-                   "emergency_services": expected + fatigue.OVERDUE_AFTER + fatigue.ESCALATE_AFTER}
-            for level in ("point_lead", "emergency_services"):
-                if now < due[level]:
-                    break
-                payload = {"volunteer_id": co["volunteer_id"], "assignment_id": co["assignment_id"],
-                           "level": level, "recipient": ALERT_RECIPIENTS[level],
-                           "expected_return_at": co["expected_return_at"], "due_at": _iso(due[level]),
-                           "minutes_overdue": int((now - expected).total_seconds() // 60)}
-                with self.conn:
-                    cur = self.conn.execute(
-                        "INSERT OR IGNORE INTO alerts (assignment_id, task_id, volunteer_id, level,"
-                        " due_at, raised_at) VALUES (?, ?, ?, ?, ?, ?)",
-                        (co["assignment_id"], co["task_id"], co["volunteer_id"], level,
-                         _iso(due[level]), self._now()))
-                    if cur.rowcount == 1:
-                        self._event(WATCHER, "alert.overdue", "task", co["task_id"], payload)
-                        raised.append(dict(payload, task_id=co["task_id"]))
+            with self.conn:
+                raised += self._raise_overdue(co, now)
+        return raised
+
+    def _raise_overdue(self, co: sqlite3.Row, now: datetime) -> List[dict]:
+        """Raise each alert level due by `now` for one check-out, once (no transaction)."""
+        raised = []
+        expected = datetime.fromisoformat(co["expected_return_at"])
+        due = {"point_lead": expected + fatigue.OVERDUE_AFTER,
+               "emergency_services": expected + fatigue.OVERDUE_AFTER + fatigue.ESCALATE_AFTER}
+        for level in ("point_lead", "emergency_services"):
+            if now < due[level]:
+                break
+            payload = {"volunteer_id": co["volunteer_id"], "assignment_id": co["assignment_id"],
+                       "level": level, "recipient": ALERT_RECIPIENTS[level],
+                       "expected_return_at": co["expected_return_at"], "due_at": _iso(due[level]),
+                       "minutes_overdue": int((now - expected).total_seconds() // 60)}
+            cur = self.conn.execute(
+                "INSERT OR IGNORE INTO alerts (assignment_id, task_id, volunteer_id, level,"
+                " due_at, raised_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (co["assignment_id"], co["task_id"], co["volunteer_id"], level,
+                 _iso(due[level]), self._now()))
+            if cur.rowcount == 1:
+                self._event(WATCHER, "alert.overdue", "task", co["task_id"], payload)
+                raised.append(dict(payload, task_id=co["task_id"]))
         return raised
 
     def active_alerts(self) -> List[dict]:
@@ -818,11 +826,8 @@ class Coordinator(SyncOperations, VoiceOperations, ProcedureOperations, FuelOper
         self._require_status(task, "assigned", doing="start the task")
         a = self.current_assignment(tid)
         now = self.clock().replace(second=0, microsecond=0)
-        planned_start = datetime.fromisoformat(task["starts_at"])
-        planned_end = datetime.fromisoformat(task["ends_at"])
         if expected_return in (None, ""):
-            expected = (planned_end if planned_start <= now < planned_end
-                        else now + (planned_end - planned_start))
+            expected = self.default_expected_return(task, now)
         else:
             expected = parse_time(expected_return, "expected return")
             if expected <= now:
@@ -854,17 +859,30 @@ class Coordinator(SyncOperations, VoiceOperations, ProcedureOperations, FuelOper
                 raise CoordinatorError(f'{v.id} cannot start {tid}: ' + '; '.join(limits)
                                        + '. Record a refusal to put the task back in the queue.')
         with self.conn:
-            self._move(tid, "assigned", "in_progress", volunteer_id=a["volunteer_id"])
-            for member in members:
-                self.conn.execute(
-                    "INSERT INTO checkouts (assignment_id, task_id, volunteer_id, checked_out_at,"
-                    " expected_return_at, recorded_by) VALUES (?, ?, ?, ?, ?, ?)",
-                    (member["id"], tid, member["volunteer_id"], self._now(), _iso(expected), actor))
-            self._event(actor, "task.started", "task", tid, {
-                "volunteer_id": a["volunteer_id"], "assignment_id": a["id"],
-                "expected_return_at": _iso(expected),
-                "status_from": "assigned", "status_to": "in_progress",
-                **({"members": [m["volunteer_id"] for m in members]} if len(members) == 2 else {})})
+            self._record_start(tid, actor, a, members, expected)
+
+    def default_expected_return(self, task: sqlite3.Row, left_at: datetime) -> datetime:
+        """End of the time block when leaving inside it, else departure plus the planned length."""
+        planned_start = datetime.fromisoformat(task["starts_at"])
+        planned_end = datetime.fromisoformat(task["ends_at"])
+        return (planned_end if planned_start <= left_at < planned_end
+                else left_at + (planned_end - planned_start))
+
+    def _record_start(self, tid: str, actor: str, a: sqlite3.Row, members: List[sqlite3.Row],
+                      expected: datetime, extra: Optional[dict] = None) -> None:
+        """The check-out write shared by live start and paper re-entry (no transaction)."""
+        self._move(tid, "assigned", "in_progress", volunteer_id=a["volunteer_id"])
+        for member in members:
+            self.conn.execute(
+                "INSERT INTO checkouts (assignment_id, task_id, volunteer_id, checked_out_at,"
+                " expected_return_at, recorded_by) VALUES (?, ?, ?, ?, ?, ?)",
+                (member["id"], tid, member["volunteer_id"], self._now(), _iso(expected), actor))
+        self._event(actor, "task.started", "task", tid, {
+            "volunteer_id": a["volunteer_id"], "assignment_id": a["id"],
+            "expected_return_at": _iso(expected),
+            "status_from": "assigned", "status_to": "in_progress",
+            **({"members": [m["volunteer_id"] for m in members]} if len(members) == 2 else {}),
+            **(extra or {})})
 
     def checkout(self, tid: str) -> Optional[sqlite3.Row]:
         """The check-out of the task's current or latest assignment, if any."""
@@ -980,6 +998,19 @@ class Coordinator(SyncOperations, VoiceOperations, ProcedureOperations, FuelOper
                 "volunteer_id": volunteer_id, "stage": stage, "proposal_id": proposal_id,
                 "assignment_id": assignment_id, "reason": reason,
                 "status_from": task["status"], "status_to": status_to})
+
+    def withdraw(self, tid: str, actor: str, reason: str) -> None:
+        """Withdraw a task nobody was assigned to, e.g. a round whose time block passed
+        unassigned. Final: its people go back to planning in a new round (ticket 15)."""
+        actor = _required_text(actor, "staff name")
+        reason = _required_text(reason, "reason for withdrawing")
+        task = self.get_task(tid)
+        self._require_status(task, "open", "proposed", doing="withdraw the task")
+        with self.conn:
+            self._move(tid, task["status"], "withdrawn", volunteer_id=None)
+            self._event(actor, "task.withdrawn", "task", tid, {
+                "reason": reason, "status_from": task["status"], "status_to": "withdrawn",
+                "addresses": [a["id"] for a in self.addresses(tid)]})
 
     def refused_by(self, tid: str) -> set:
         return {r[0] for r in self.conn.execute(

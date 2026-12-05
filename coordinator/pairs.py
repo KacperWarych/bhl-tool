@@ -50,19 +50,30 @@ class PairOperations:
     def pair_options(self, task, ttype, eligible):
         by_id = {v.id: v for v in eligible}
         partners = {}
+        # One lookup per volunteer, not per (volunteer, partner) pair: a city-sized
+        # registry (ticket 15) would otherwise run O(n²) queries per proposal.
+        fixed_of = {v.id: self.shift_pair(v.id, task) for v in eligible}
+        free = None
         for v in eligible:
-            fixed = self.shift_pair(v.id, task)
+            fixed = fixed_of[v.id]
             if fixed:
                 other = fixed['second_id'] if fixed['first_id'] == v.id else fixed['first_id']
                 if (other in by_id and fixed['starts_at'] <= task['starts_at']
                         and fixed['ends_at'] >= task['ends_at']):
                     partners[v.id] = other
-            elif needs_pair(task, ttype) and not self.shift_commitments(v.id, task):
-                choices = [p for p in eligible if p.id != v.id and not self.shift_pair(p.id, task)
-                           and not self.shift_commitments(p.id, task)]
-                choices.sort(key=lambda p: (bool(p.experience) == bool(v.experience), p.id))
-                if choices:
-                    partners[v.id] = choices[0].id
+            elif needs_pair(task, ttype):
+                if free is None:
+                    free = {p.id for p in eligible if not fixed_of[p.id] and not self.shift_commitments(p.id, task)}
+                    # Free volunteers by experience, lowest ID first.
+                    by_exp = {flag: sorted(p.id for p in eligible if p.id in free and bool(p.experience) == flag)
+                              for flag in (True, False)}
+                if v.id not in free:
+                    continue
+                # Prefer one experienced and one new member; ties go to the lower ID.
+                mine = bool(v.experience)
+                choice = next((p for p in by_exp[not mine] + by_exp[mine] if p != v.id), None)
+                if choice:
+                    partners[v.id] = choice
         return partners
 
     def current_assignments(self, tid):
@@ -145,9 +156,14 @@ class PairOperations:
                 self.conn.execute("INSERT INTO address_outcomes(address_id,outcome,reason,at,actor) "
                                   "VALUES (?,'not_done','pair_broken',?,?)",
                                   (address['id'], self._now(), actor))
-                # Near 24h = >=23h, a conservative local relay threshold. Unknown history escalates too.
+                # Near the check interval = 1 h before it (23 h by default), a conservative local
+                # relay threshold. Unknown history escalates too.
+                interval = 24
+                if address['need_id']:
+                    need = self.get_need(address['need_id'])
+                    interval = self.check_interval_hours(need['priority'], need['check_type'])
                 if task['type_id'] == 'SEN-1' and (not address['last_checked_at'] or
-                        self.clock() - datetime.fromisoformat(address['last_checked_at']) >= timedelta(hours=23)):
+                        self.clock() - datetime.fromisoformat(address['last_checked_at']) >= timedelta(hours=interval - 1)):
                     self.conn.execute('INSERT INTO pair_escalations(task_id,address_id,at,actor) VALUES (?,?,?,?)',
                                       (tid, address['id'], self._now(), actor))
                     self._event(actor, 'address.escalated', 'task', tid,

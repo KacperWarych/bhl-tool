@@ -120,10 +120,13 @@ class PriorityOperations:
                 if hourly or not immediate or (entry['task']['status'] == 'open' and changed):
                     urgent.append(entry)
             regular = [q for q in queue if not q['priority']['urgent']] if hourly else []
+            # A staff-adopted check policy can pause ORD-3/HEAT-4 planning (ticket 15).
+            # Staff can still request an individual proposal for them.
+            dropped = set(self.dropped_types())
             for mode, entries in (('immediate', urgent), ('hourly', regular)):
                 for entry in entries:
                     task = entry['task']
-                    if CATALOG[task['type_id']].manual_only:
+                    if CATALOG[task['type_id']].manual_only or task['type_id'] in dropped:
                         continue
                     proposals.append(self.propose(task['id'], BATCH_ACTOR, transaction=False,
                                                   batch={'hour': hour, 'mode': mode,

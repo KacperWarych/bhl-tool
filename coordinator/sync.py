@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS sync_requests (
  text TEXT NOT NULL, actor TEXT NOT NULL, at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sync_acceptances (
  request_id TEXT PRIMARY KEY, actor TEXT NOT NULL, at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS sync_changes_table ON sync_changes(table_name, seq);
 CREATE TRIGGER IF NOT EXISTS sync_changes_no_update BEFORE UPDATE ON sync_changes
  BEGIN SELECT RAISE(ABORT,'sync changes are append-only'); END;
 CREATE TRIGGER IF NOT EXISTS sync_changes_no_delete BEFORE DELETE ON sync_changes

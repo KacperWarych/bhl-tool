@@ -4,8 +4,8 @@
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Rosters and route sheets print legibly in black and white
-- [ ] Re-entered confirmations produce the same state as if they had been entered live
-- [ ] Limit breaches discovered on re-entry are flagged
+- [x] Rosters and route sheets print legibly in black and white
+- [x] Re-entered confirmations produce the same state as if they had been entered live
+- [x] Limit breaches discovered on re-entry are flagged

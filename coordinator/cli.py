@@ -226,11 +226,48 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--reason", required=True, help="why it was not done, e.g. 'no answer at the door'")
     s.add_argument("--as", dest="actor", required=True)
 
+    s = sub.add_parser("reenter", help="re-enter a confirmation from paper with the times on the sheet")
+    s.add_argument("task_id")
+    s.add_argument("outcome", choices=["done", "not_done"])
+    s.add_argument("--returned-at", required=True, help="return time written on the sheet")
+    s.add_argument("--checked-out-at", help="check-out time from the sheet (required if not started live)")
+    s.add_argument("--expected-return", help="defaults as for a live check-out")
+    s.add_argument("--reason", default="", help="required for not_done")
+    s.add_argument("--fuel-used-litres")
+    s.add_argument("--paper-ref", default="", help="sheet number or reference")
+    s.add_argument("--as", dest="actor", required=True)
+
     s = sub.add_parser("refuse", help="record that a proposed or assigned volunteer declines (no reliability penalty)")
     s.add_argument("task_id")
     s.add_argument("volunteer_id")
     s.add_argument("--reason", default="")
     s.add_argument("--as", dest="actor", required=True)
+
+    s = sub.add_parser("withdraw", help="withdraw an unassigned task, e.g. a round whose time block passed")
+    s.add_argument("task_id")
+    s.add_argument("--reason", required=True)
+    s.add_argument("--as", dest="actor", required=True)
+
+    s = sub.add_parser("scale-report", help="recommend what to drop or stretch (changes nothing)")
+    s.add_argument("--json", action="store_true")
+    s = sub.add_parser("adopt-check-policy", help="a named staff decision: SEN-1 check intervals by priority tier")
+    group = s.add_mutually_exclusive_group(required=True)
+    group.add_argument("--tiers", help="name:min_priority:hours,... e.g. top:16:24,middle:10:48,low:0:72")
+    group.add_argument("--from-report", action="store_true", help="adopt the scale report's recommendation")
+    s.add_argument("--drop", default="", help="task types to pause in batch planning: ORD-3,HEAT-4")
+    s.add_argument("--note", default="")
+    s.add_argument("--as", dest="actor", required=True)
+    sub.add_parser("check-policy", help="show the check intervals in force")
+
+    s = sub.add_parser("simulate", help="tabletop: synthetic city run with the model off and on (ticket 15)")
+    s.add_argument("--volunteers", type=int, default=500)
+    s.add_argument("--needs", type=int, default=5000)
+    s.add_argument("--hours", type=int, default=72)
+    s.add_argument("--seed", type=int, default=15)
+    s.add_argument("--modes", default="off,stand-in", help="off, stand-in (no inference) and/or local")
+    s.add_argument("--out", default=os.path.join("data", "tabletop"), help="directory for the point files")
+    s.add_argument("--no-policy", action="store_true", help="do not adopt the scale report's policy")
+    s.add_argument("--json", action="store_true")
 
     sub.add_parser("queue", help="explained deadline, severity and age order")
     sub.add_parser("batch", help="run due hourly and immediate proposal batches; human acceptance still required")
@@ -297,6 +334,14 @@ def run(argv: Optional[List[str]] = None) -> int:
                 os.makedirs(os.path.dirname(args.db), exist_ok=True)
             init_point(args.db, args.point_id, args.point_name, hq=args.hq)
             print(f"initialised {args.db} for point {args.point_id}")
+            return 0
+        if args.cmd == "simulate":
+            from .simulation import ScenarioConfig, format_tabletop, run_tabletop
+            os.makedirs(args.out, exist_ok=True)
+            cfg = ScenarioConfig(volunteers=args.volunteers, needs=args.needs, hours=args.hours,
+                                 seed=args.seed, adopt_policy=not args.no_policy)
+            result = run_tabletop(args.out, cfg, modes=[m.strip() for m in args.modes.split(",") if m.strip()])
+            print(json.dumps(result, default=str, ensure_ascii=False) if args.json else format_tabletop(result))
             return 0
         if args.cmd == "catalog":
             for t in CATALOG.values():
@@ -465,11 +510,42 @@ def run(argv: Optional[List[str]] = None) -> int:
             c.mark_not_done(args.task_id, args.actor, args.reason, args.fuel_used_litres)
             print(f"{args.task_id} not done ({args.reason}); back in the queue. "
                   f"{vid} reliability {_reliability(c.reliability(vid))}")
+        elif args.cmd == "reenter":
+            r = c.reenter_confirmation(args.task_id, args.actor, args.outcome, returned_at=args.returned_at,
+                                       reason=args.reason, checked_out_at=args.checked_out_at,
+                                       expected_return=args.expected_return,
+                                       fuel_used_litres=args.fuel_used_litres, paper_ref=args.paper_ref)
+            print(f"{args.task_id} re-entered from paper as {args.outcome}; now {c.get_task(args.task_id)['status']}")
+            for b in r["breaches"]:
+                print(f"LIMIT BREACH {b['volunteer_id']}: {b['detail']}")
         elif args.cmd == "refuse":
             c.refuse(args.task_id, args.volunteer_id, args.actor, args.reason)
             t = c.get_task(args.task_id)
             print(f"refusal by {args.volunteer_id} recorded; {args.task_id} is {t['status']}"
                   " (reliability unchanged)")
+        elif args.cmd == "withdraw":
+            c.withdraw(args.task_id, args.actor, args.reason)
+            print(f"{args.task_id} withdrawn ({args.reason}); plan the work again in a new task")
+        elif args.cmd == "scale-report":
+            from .scale import format_scale_report
+            report = c.point_scale_report()
+            print(json.dumps(report, ensure_ascii=False) if args.json else format_scale_report(report))
+        elif args.cmd == "adopt-check-policy":
+            if args.from_report:
+                rec = c.point_scale_report()["recommendation"]["policy"]
+                tiers, dropped = rec["tiers"], rec["dropped_types"]
+            else:
+                parts = [t.split(":") for t in _csv(args.tiers)]
+                if any(len(p) != 3 for p in parts):
+                    raise CoordinatorError("tiers look like top:16:24,middle:10:48,low:0:72")
+                tiers = [dict(zip(("name", "min_priority", "hours"), p)) for p in parts]
+                dropped = _csv(args.drop)
+            pid = c.adopt_check_policy(args.actor, tiers, dropped, args.note)
+            print(f"check policy {pid} adopted by {args.actor}: " + json.dumps(c.check_policy()["tiers"]))
+        elif args.cmd == "check-policy":
+            policy = c.check_policy()
+            print(json.dumps(policy, ensure_ascii=False) if policy else
+                  "No check policy adopted: every SEN-1 person is checked within 24 h.")
         elif args.cmd == "batch":
             print(json.dumps({"proposals": c.run_batches(), "note": "Human acceptance required"}))
         elif args.cmd == "queue":

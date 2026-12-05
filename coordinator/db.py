@@ -9,11 +9,13 @@ from typing import Optional
 
 from .catalog import CATALOG
 
-SCHEMA_VERSION = 11  # 2: task outcomes, refusals, lifecycle trigger (ticket 02)
+SCHEMA_VERSION = 13  # 2: task outcomes, refusals, lifecycle trigger (ticket 02)
 #                     3: proposals.ranking, the recorded fallback ranking (ticket 03)
 #                     4: check-ins, warm rests, check-outs, overdue alerts (ticket 04)
 #                     5: shift pairs and address outcomes (ticket 05)
 #                     6: task deadlines (ticket 06)
+#                    12: paper re-entries and flagged limit breaches (ticket 14)
+#                    13: staff-adopted check-interval policies (ticket 15)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -347,15 +349,18 @@ for _table in ('procedure_documents', 'procedure_sections', 'procedure_terms'):
 #   open → assigned      an OTHER task assigned by hand (Q-T1)
 #   assigned → open      the volunteer refused after acceptance (Q-F5)
 #   not_done → open      the task is requeued, keeping its queue age
-# done is final.
+#   open/proposed → withdrawn   nobody took it before its time block started; staff
+#                        withdraw it with a reason and plan the work again (ticket 15)
+# done and withdrawn are final.
 TASK_TRANSITIONS = (
     ("open", "proposed"), ("open", "assigned"),
     ("proposed", "open"), ("proposed", "assigned"),
     ("assigned", "in_progress"), ("assigned", "open"),
     ("in_progress", "done"), ("in_progress", "not_done"),
     ("not_done", "open"),
+    ("open", "withdrawn"), ("proposed", "withdrawn"),
 )
-TASK_STATUSES = ("open", "proposed", "assigned", "in_progress", "done", "not_done")
+TASK_STATUSES = ("open", "proposed", "assigned", "in_progress", "done", "not_done", "withdrawn")
 SCHEMA = SCHEMA.replace("__TRANSITIONS__", ", ".join(f"'{a}>{b}'" for a, b in TASK_TRANSITIONS))
 
 
@@ -377,6 +382,41 @@ for _table in ('voice_intakes', 'voice_confirmations'):
         SCHEMA += (f"CREATE TRIGGER IF NOT EXISTS {_table}_no_{_operation.lower()} "
                    f"BEFORE {_operation} ON {_table} BEGIN "
                    f"SELECT RAISE(ABORT, '{_table} is append-only'); END;\n")
+
+
+# Ticket 14: confirmations re-entered from paper, and the limit breaches they reveal.
+SCHEMA += """
+CREATE TABLE IF NOT EXISTS paper_reentries (
+    id INTEGER PRIMARY KEY, task_id TEXT NOT NULL REFERENCES task_instances(id),
+    assignment_id INTEGER NOT NULL UNIQUE REFERENCES assignments(id),
+    outcome TEXT NOT NULL CHECK (outcome IN ('done', 'not_done')), reason TEXT NOT NULL,
+    checked_out_at TEXT NOT NULL, returned_at TEXT NOT NULL, paper_ref TEXT NOT NULL,
+    entered_by TEXT NOT NULL CHECK (length(trim(entered_by)) > 0), entered_at TEXT NOT NULL,
+    CHECK (returned_at > checked_out_at)
+);
+CREATE TABLE IF NOT EXISTS paper_breaches (
+    id INTEGER PRIMARY KEY, reentry_id INTEGER NOT NULL REFERENCES paper_reentries(id),
+    task_id TEXT NOT NULL REFERENCES task_instances(id), volunteer_id TEXT REFERENCES volunteers(id),
+    rule TEXT NOT NULL, detail TEXT NOT NULL
+);
+"""
+for _table in ('paper_reentries', 'paper_breaches'):
+    for _operation in ('UPDATE', 'DELETE'):
+        SCHEMA += (f"CREATE TRIGGER IF NOT EXISTS {_table}_no_{_operation.lower()} "
+                   f"BEFORE {_operation} ON {_table} BEGIN "
+                   f"SELECT RAISE(ABORT, '{_table} is append-only'); END;\n")
+
+# Ticket 15: check intervals a named staff member adopted from the scale report.
+SCHEMA += """
+CREATE TABLE IF NOT EXISTS check_policies (
+    id INTEGER PRIMARY KEY, tiers TEXT NOT NULL, dropped_types TEXT NOT NULL, note TEXT NOT NULL,
+    adopted_by TEXT NOT NULL CHECK (length(trim(adopted_by)) > 0), adopted_at TEXT NOT NULL
+);
+"""
+for _operation in ('UPDATE', 'DELETE'):
+    SCHEMA += (f"CREATE TRIGGER IF NOT EXISTS check_policies_no_{_operation.lower()} "
+               f"BEFORE {_operation} ON check_policies BEGIN "
+               f"SELECT RAISE(ABORT, 'check_policies is append-only'); END;\n")
 
 
 def connect(path: str) -> sqlite3.Connection:
@@ -415,6 +455,9 @@ def upgrade(conn: sqlite3.Connection) -> None:
     if conn.execute("PRAGMA user_version").fetchone()[0] >= SCHEMA_VERSION:
         return
     with conn:
+        # The lifecycle trigger is CREATE IF NOT EXISTS; replace it so older files
+        # gain new edges (ticket 15: withdrawn).
+        conn.execute("DROP TRIGGER IF EXISTS task_status_transition")
         conn.executescript(SCHEMA)
         _upgrade_columns(conn)
         from .sync import install
