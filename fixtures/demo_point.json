@@ -1,0 +1,50 @@
+{
+  "_comment": "Synthetic data only. People, contacts and addresses are invented (spec §7 worked examples).",
+  "staff": "demo-staff",
+  "volunteers": [
+    {
+      "name": "Anna (synthetic)", "contact": "radio ch. 3 / 600-000-001",
+      "home_street": "Wrzosowa", "home_building": "12", "home_stairwell": "B",
+      "skills": ["medical_nurse", "first_aid_course"], "verified_skills": ["medical_nurse"],
+      "can_carry_20kg": false, "can_climb_10_floors": true, "cold_tolerance_hours": 3,
+      "availability": ["06:00-22:00"], "vetting": "vouched_by_org",
+      "experience": ["flood 2024"]
+    },
+    {
+      "name": "Marek (synthetic)", "contact": "600-000-002",
+      "home_street": "Wrzosowa", "home_building": "14", "home_stairwell": "A",
+      "skills": ["driver", "osp_member"], "verified_skills": [],
+      "can_carry_20kg": true, "can_climb_10_floors": true, "cold_tolerance_hours": 4,
+      "availability": ["00:00-24:00"], "vetting": "id_checked",
+      "own_resources": {"car": true, "fuel_litres": 10}
+    },
+    {
+      "name": "Zofia (synthetic)", "contact": "600-000-003",
+      "home_street": "Lipowa", "home_building": "3", "home_stairwell": "",
+      "skills": ["teacher", "languages"], "verified_skills": ["teacher"], "languages": ["uk", "en"],
+      "can_carry_20kg": false, "can_climb_10_floors": false, "cold_tolerance_hours": 1,
+      "availability": ["09:00-17:00"], "vetting": "id_checked",
+      "constraints": "limited mobility"
+    },
+    {
+      "name": "Piotr (synthetic)", "contact": "600-000-004",
+      "home_street": "Wrzosowa", "home_building": "12", "home_stairwell": "A",
+      "skills": [], "verified_skills": [],
+      "can_carry_20kg": true, "can_climb_10_floors": true, "cold_tolerance_hours": 4,
+      "availability": ["08:00-20:00"], "vetting": "id_checked",
+      "experience": ["SEN-1 rounds"]
+    }
+  ],
+  "tasks": [
+    {"type_id": "SEN-2", "starts_at": "2026-12-06T18:00", "ends_at": "2026-12-06T19:30",
+     "street": "Brzozowa", "building": "7", "stairwell": "C",
+     "description": "ventilator patient, battery estimate 3 h"},
+    {"type_id": "WAT-1", "starts_at": "2026-12-06T14:00", "ends_at": "2026-12-06T18:00",
+     "street": "Wrzosowa", "building": "12", "stairwell": "B", "description": "9th floor, 6 flats"},
+    {"type_id": "INFO-2", "starts_at": "2026-12-06T10:00", "ends_at": "2026-12-06T14:00"},
+    {"type_id": "MED-2", "route_fuel_litres": 3, "starts_at": "2026-12-06T07:00", "origin": "Wrzosowa 14",
+     "destination": "Dialysis centre, Szpitalna 1", "duration_minutes": 120},
+    {"type_id": "LOG-3", "starts_at": "2026-12-06T15:00", "origin": "School no. 5",
+     "destination": "Heating point, Lipowa 1"}
+  ]
+}

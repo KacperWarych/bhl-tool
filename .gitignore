@@ -1,0 +1,6 @@
+.DS_Store
+# local point databases and Python caches
+data/
+__pycache__/
+*.sqlite-wal
+*.sqlite-shm
