@@ -101,9 +101,11 @@ Check-in: `POST /checkin` z `{"qr": "<cała treść kodu>"}` albo `{"id": "..."}
 
 Algorytm jest identyczny w `normalizacja.py` i `SkillCatalog.swift`. **Zmieniasz jedno, zmień drugie.**
 1. Tokenizacja: małe litery, `ł→l`, usunięcie polskich znaków, wycięcie stopwords („kurs”, „mam”, „jezyk”, …).
-2. Tokeny pasują, gdy są równe, mają wspólny prefiks ≥4 znaki i ≥ (krótszy − 2) (odmiana: pomoc/pomocy),
+2. Tokeny pasują, gdy są równe, mają wspólny prefiks ≥4 znaki, ≥ (krótszy − 2) i ≥ (dłuższy − 4) (odmiana: pomoc/pomocy;
+   ostatni warunek blokuje krótkie słowa łapiące długie: przez ≠ przedszkolanka),
    albo mają tę samą pierwszą literę i odległość Levenshteina ≤1 (≤2 dla słów od 9 znaków; literówki, przy czym lekarz ≠ dekarz).
-3. Synonim pasuje, gdy wszystkie jego tokeny są w oknie o długości (liczba tokenów synonimu + 2).
+3. Synonim pasuje, gdy wszystkie jego tokeny są w oknie o długości (liczba tokenów synonimu + 2),
+   chyba że do 2 tokenów obok stoi słowo z `wykluczenia` danej umiejętności (lekarz weterynarii ≠ lekarz).
 4. Czego słownik nie zna, idzie do LLM. W schemacie JSON (`format` w Ollamie) model ma `enum` z id katalogu + „inne”,
    więc nie może wymyślić umiejętności. Przy CV musi podać cytat, a kod sprawdza, czy cytat naprawdę jest w CV.
 

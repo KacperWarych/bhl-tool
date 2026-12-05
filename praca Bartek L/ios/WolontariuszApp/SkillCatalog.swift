@@ -8,6 +8,7 @@ struct Umiejetnosc: Codable, Identifiable {
     let kategoria: String
     let wymagaWeryfikacji: Bool
     let synonimy: [String]
+    let wykluczenia: [String]?   // np. lekarz: "weterynarii" (lekarz weterynarii != lekarz)
 }
 
 private struct KatalogPlik: Codable {
@@ -39,22 +40,29 @@ enum Normalizacja {
         let minLen = min(a.count, b.count)
         if minLen <= 2 { return false }
         let p = zip(a, b).prefix(while: { $0 == $1 }).count
-        if p >= 4 && p >= minLen - 2 { return true }          // pomoc / pomocy
+        // pomoc / pomocy; końcówka dłuższego słowa max 4 znaki (przez != przedszkolanka)
+        if p >= 4 && p >= minLen - 2 && p >= max(a.count, b.count) - 4 { return true }
         if minLen >= 5 && a.first == b.first {                // literówka, ale lekarz != dekarz
             return levenshtein(a, b) <= (minLen >= 9 ? 2 : 1)
         }
         return false
     }
 
-    /// Wszystkie tokeny wzorca muszą wystąpić blisko siebie.
-    static func zawiera(_ tokeny: [String], _ wzorzec: [String]) -> Bool {
+    /// Wszystkie tokeny wzorca muszą wystąpić blisko siebie (okno = dł. wzorca + 2).
+    /// Wykluczenie do 2 tokenów obok dopasowania unieważnia je ("lekarz weterynarii" != lekarz).
+    static func zawiera(_ tokeny: [String], _ wzorzec: [String], wykluczenia: [String] = []) -> Bool {
         let okno = wzorzec.count + 2
-        if tokeny.count <= okno {
-            return wzorzec.allSatisfy { w in tokeny.contains { pasuje($0, w) } }
-        }
-        for start in 0...(tokeny.count - okno) {
-            let fragment = tokeny[start..<(start + okno)]
-            if wzorzec.allSatisfy({ w in fragment.contains { pasuje($0, w) } }) { return true }
+        let starty = tokeny.count <= okno ? [0] : Array(0...(tokeny.count - okno))
+        for start in starty {
+            let koniec = min(start + okno, tokeny.count)
+            var pozycje: [Int] = []
+            for w in wzorzec {
+                guard let j = (start..<koniec).first(where: { pasuje(tokeny[$0], w) }) else { break }
+                pozycje.append(j)
+            }
+            guard pozycje.count == wzorzec.count, let lo = pozycje.min(), let hi = pozycje.max() else { continue }
+            let obok = tokeny[max(0, lo - 2)..<min(tokeny.count, hi + 3)]
+            if !obok.contains(where: { t in wykluczenia.contains { pasuje(t, $0) } }) { return true }
         }
         return false
     }
@@ -82,7 +90,7 @@ final class KatalogUmiejetnosci {
 
     let umiejetnosci: [Umiejetnosc]
     let blad: String?
-    private let wzorce: [(Umiejetnosc, [String])]
+    private let wzorce: [(Umiejetnosc, [String], [String])]
 
     private init() {
         var lista: [Umiejetnosc] = []
@@ -102,11 +110,12 @@ final class KatalogUmiejetnosci {
         umiejetnosci = lista
         blad = komunikat
 
-        var w: [(Umiejetnosc, [String])] = []
+        var w: [(Umiejetnosc, [String], [String])] = []
         for u in lista {
+            let wyklucz = (u.wykluczenia ?? []).flatMap { Normalizacja.tokeny($0) }
             for s in u.synonimy + [u.nazwa] {
                 let t = Normalizacja.tokeny(s)
-                if !t.isEmpty { w.append((u, t)) }
+                if !t.isEmpty { w.append((u, t, wyklucz)) }
             }
         }
         wzorce = w.sorted { $0.1.count > $1.1.count }
@@ -116,8 +125,8 @@ final class KatalogUmiejetnosci {
         guard !tokeny.isEmpty else { return [] }
         var wynik: [Umiejetnosc] = []
         var widziane = Set<String>()
-        for (u, wzorzec) in wzorce where !widziane.contains(u.id) {
-            if Normalizacja.zawiera(tokeny, wzorzec) {
+        for (u, wzorzec, wyklucz) in wzorce where !widziane.contains(u.id) {
+            if Normalizacja.zawiera(tokeny, wzorzec, wykluczenia: wyklucz) {
                 wynik.append(u)
                 widziane.insert(u.id)
             }

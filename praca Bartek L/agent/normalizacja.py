@@ -65,22 +65,35 @@ def pasuje(a: str, b: str) -> bool:
         if x != y:
             break
         p += 1
-    if p >= 4 and p >= min_len - 2:  # odmiana: pomoc/pomocy, pierwsza/pierwszej
+    # odmiana: pomoc/pomocy, pierwsza/pierwszej. Końcówka dłuższego słowa max 4 znaki,
+    # inaczej krótkie słowa łapią długie: przez != przedszkolanka
+    if p >= 4 and p >= min_len - 2 and p >= max(len(a), len(b)) - 4:
         return True
     if min_len >= 5 and a[0] == b[0]:  # literówka (pierwsza litera musi się zgadzać: lekarz != dekarz)
         return levenshtein(a, b) <= (2 if min_len >= 9 else 1)
     return False
 
 
-def zawiera(toks: list[str], wzorzec: list[str]) -> bool:
-    """Wszystkie tokeny wzorca muszą wystąpić blisko siebie (okno = dł. wzorca + 2)."""
+def zawiera(toks: list[str], wzorzec: list[str], wykluczenia: list[str] = ()) -> bool:
+    """Wszystkie tokeny wzorca muszą wystąpić blisko siebie (okno = dł. wzorca + 2).
+
+    Wykluczenia: jeśli tuż przy dopasowaniu (do 2 tokenów obok) stoi słowo wykluczające,
+    to nie jest ta umiejętność, np. "lekarz weterynarii" != lekarz.
+    """
     okno = len(wzorzec) + 2
-    if len(toks) <= okno:
-        return all(any(pasuje(t, w) for t in toks) for w in wzorzec)
-    for start in range(len(toks) - okno + 1):
+    starty = [0] if len(toks) <= okno else range(len(toks) - okno + 1)
+    for start in starty:
         frag = toks[start:start + okno]
-        if all(any(pasuje(t, w) for t in frag) for w in wzorzec):
-            return True
+        pozycje = []
+        for w in wzorzec:
+            j = next((i for i, t in enumerate(frag) if pasuje(t, w)), None)
+            if j is None:
+                break
+            pozycje.append(start + j)
+        else:
+            obok = toks[max(0, min(pozycje) - 2):max(pozycje) + 3]
+            if not any(pasuje(t, x) for t in obok for x in wykluczenia):
+                return True
     return False
 
 
@@ -90,10 +103,11 @@ class Katalog:
         self.po_id = {u["id"]: u for u in umiejetnosci}
         wzorce = []
         for u in umiejetnosci:
+            wyklucz = [t for x in u.get("wykluczenia", []) for t in tokeny(x)]
             for s in u["synonimy"] + [u["nazwa"]]:
                 t = tokeny(s)
                 if t:
-                    wzorce.append((u, t))
+                    wzorce.append((u, t, wyklucz))
         self.wzorce = sorted(wzorce, key=lambda x: -len(x[1]))
 
     @classmethod
@@ -105,8 +119,8 @@ class Katalog:
         wynik, widziane = [], set()
         if not toks:
             return wynik
-        for u, wz in self.wzorce:
-            if u["id"] not in widziane and zawiera(toks, wz):
+        for u, wz, wyklucz in self.wzorce:
+            if u["id"] not in widziane and zawiera(toks, wz, wyklucz):
                 wynik.append(u)
                 widziane.add(u["id"])
         return wynik
