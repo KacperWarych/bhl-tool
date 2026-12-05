@@ -124,10 +124,26 @@ uvicorn serwer:app --host 0.0.0.0 --port 8000      # UZYJ_LLM=0, gdy nie ma Olla
 ```
 Telefon i laptop w tej samej sieci (albo hotspot z laptopa). Adres IP laptopa wpisać w apce.
 
-## Model lokalny
-- Ollama, `qwen3.5:4b` na słaby sprzęt (8 GB RAM), `qwen3.5:9b` na lepszy. Ten sam model obsługuje tekst, obrazy i narzędzia.
-- W zapytaniach: `"think": false`, `temperature: 0`, `format` ze schematem JSON → odpowiedzi w sekundach, bez wymyślania.
-- Opcjonalnie Bielik 11B v3.1 (polski, function calling, bez obrazów) jako polski akcent na prezentacji.
+## Model lokalny (DECYZJA: jeden model, `qwen3.5:4b`)
+- Ollama, `qwen3.5:4b` (ok. 3,4 GB do pobrania, 3,7 GB w RAM). Działa na laptopie z 8 GB. Tekst, narzędzia (tool calling) i wymuszony JSON.
+- W zapytaniach: `"think": false`, `temperature: 0`, `format` ze schematem JSON → bez wymyślania spoza katalogu.
+- Wybór na podstawie `benchmark/benchmark_modeli.py` (wyniki: `benchmark/wyniki_20261205_1719.json`,
+  maszyna bez GPU: 4 vCPU Xeon 2,1 GHz, 15 GB RAM):
+
+  | | qwen3.5:4b | Bielik 11B v3.1 Q4_K_M |
+  |---|---|---|
+  | frazy spoza słownika | 76% | 92% |
+  | pułapki („inne”) | 5/5 | 5/5 |
+  | CV F1 (z weryfikacją cytatu) | 0,78 | 0,82 |
+  | przydział zadań, tool calling | 6/6 | 6/6 |
+  | czas przydziału (mediana) | 18 s | 167 s |
+  | generowanie | 6,5 tok/s | 2,6 tok/s |
+  | RAM | 3,7 GB | 7,8 GB |
+
+  Qwen: wystarczająca jakość, 2–3× szybszy, mieści się w 8 GB (kryterium „słaby sprzęt”), obsługuje `format`.
+  Bielik lepiej rozumie polski, ale w Ollamie 0.40 wywraca się na `format` („Failed to initialize samplers”)
+  i potrzebuje 16 GB. Słabsze strony Qwena łata słownik synonimów: frazy, które pomylił (np. „znak wywoławczy”,
+  „telefon zaufania”, „wózek widłowy”), można dopisać do `shared/skills_catalog.json`.
 
 ## Dla agenta (kolega), skrótowo
 - Import profili: `GET /wolontariusze`, obecni w punkcie: `GET /obecni` (albo bezpośrednio SQLite `wolontariusze.db`).
