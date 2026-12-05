@@ -1,6 +1,6 @@
-# Rebeka: apka wolontariusza (iPhone)
+# Lilit: apka wolontariusza (iPhone)
 
-Nazwa od Rebeki z Księgi Rodzaju (rozdz. 24), która przy studni dała wodę obcemu wędrowcy i napoiła jego wielbłądy.
+Nazwa od Lilit, w legendach żydowskich pierwszej żony Adama.
 
 Zakładki:
 - **Zapis**: formularz wolontariusza (dane, umiejętności rozpoznawane na żywo, CV z PDF, dostępność, zgoda).
@@ -12,10 +12,10 @@ Zakładki:
 
 Potrzebne: Mac z Xcode 16 lub nowszym, iPhone z iOS 17+, kabel, konto Apple (darmowe wystarczy).
 
-1. Otwórz `ios/Rebeka.xcodeproj` w Xcode.
-2. Kliknij projekt **Rebeka** w lewym panelu > target **Rebeka** > zakładka **Signing & Capabilities**.
+1. Otwórz `ios/Lilit.xcodeproj` w Xcode.
+2. Kliknij projekt **Lilit** w lewym panelu > target **Lilit** > zakładka **Signing & Capabilities**.
    W polu **Team** wybierz swoje konto (Add Account…, jeśli go nie ma).
-   Jeśli Xcode zgłosi, że identyfikator `pl.bhl.rebeka` jest zajęty, zmień go na coś swojego, np. `pl.twojeimie.rebeka`.
+   Jeśli Xcode zgłosi, że identyfikator `pl.bhl.lilit` jest zajęty, zmień go na coś swojego, np. `pl.twojeimie.lilit`.
 3. Podłącz iPhone'a kablem i wybierz go u góry okna jako urządzenie docelowe.
 4. Na iPhonie: **Ustawienia > Prywatność i ochrona > Tryb dewelopera** (włącz, telefon się zrestartuje).
 5. W Xcode: **Run** (⌘R).
@@ -44,7 +44,7 @@ Punkt schronienia na liście PSP nie gwarantuje, że miejsce jest otwarte ani il
 ## Gdy coś nie działa
 
 - **Błędy kompilacji**: kod był pisany bez kompilatora (w Linuksie). Wklej błąd z Xcode, poprawię.
-- **Projekt się nie otwiera**: utwórz nowy projekt (iOS App, SwiftUI, nazwa Rebeka), usuń wygenerowane `ContentView.swift`
+- **Projekt się nie otwiera**: utwórz nowy projekt (iOS App, SwiftUI, nazwa Lilit), usuń wygenerowane `ContentView.swift`
   i plik z `@main`, przeciągnij do niego folder `ios/WolontariuszApp` i folder `shared` (zaznacz „Copy items if needed” wyłączone,
-  target Rebeka zaznaczony), a w Info dodaj klucze z `ios/Info.plist`.
+  target Lilit zaznaczony), a w Info dodaj klucze z `ios/Info.plist`.
 - **„Brak skills_catalog.json” albo pusta mapa**: plik JSON nie trafił do apki, sprawdź Target Membership.

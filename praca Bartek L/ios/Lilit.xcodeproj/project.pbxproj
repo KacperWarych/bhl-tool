@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXFileReference section */
-		B0EBA0000000000000000001 /* Rebeka.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Rebeka.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B0EBA0000000000000000001 /* Lilit.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Lilit.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B0EBA0000000000000000010 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -40,7 +40,7 @@
 		B0EBA0000000000000000006 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				B0EBA0000000000000000001 /* Rebeka.app */,
+				B0EBA0000000000000000001 /* Lilit.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -48,9 +48,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		B0EBA0000000000000000007 /* Rebeka */ = {
+		B0EBA0000000000000000007 /* Lilit */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = B0EBA0000000000000000020 /* Build configuration list for PBXNativeTarget "Rebeka" */;
+			buildConfigurationList = B0EBA0000000000000000020 /* Build configuration list for PBXNativeTarget "Lilit" */;
 			buildPhases = (
 				B0EBA0000000000000000008 /* Sources */,
 				B0EBA0000000000000000004 /* Frameworks */,
@@ -64,11 +64,11 @@
 				B0EBA0000000000000000002 /* WolontariuszApp */,
 				B0EBA0000000000000000003 /* shared */,
 			);
-			name = Rebeka;
+			name = Lilit;
 			packageProductDependencies = (
 			);
-			productName = Rebeka;
-			productReference = B0EBA0000000000000000001 /* Rebeka.app */;
+			productName = Lilit;
+			productReference = B0EBA0000000000000000001 /* Lilit.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -86,7 +86,7 @@
 					};
 				};
 			};
-			buildConfigurationList = B0EBA0000000000000000021 /* Build configuration list for PBXProject "Rebeka" */;
+			buildConfigurationList = B0EBA0000000000000000021 /* Build configuration list for PBXProject "Lilit" */;
 			developmentRegion = pl;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -100,7 +100,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				B0EBA0000000000000000007 /* Rebeka */,
+				B0EBA0000000000000000007 /* Lilit */,
 			);
 		};
 /* End PBXProject section */
@@ -181,7 +181,7 @@
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Rebeka;
+				INFOPLIST_KEY_CFBundleDisplayName = Lilit;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -191,7 +191,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = pl.bhl.rebeka;
+				PRODUCT_BUNDLE_IDENTIFIER = pl.bhl.lilit;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -207,7 +207,7 @@
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Rebeka;
+				INFOPLIST_KEY_CFBundleDisplayName = Lilit;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -217,7 +217,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = pl.bhl.rebeka;
+				PRODUCT_BUNDLE_IDENTIFIER = pl.bhl.lilit;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -228,7 +228,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		B0EBA0000000000000000020 /* Build configuration list for PBXNativeTarget "Rebeka" */ = {
+		B0EBA0000000000000000020 /* Build configuration list for PBXNativeTarget "Lilit" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				B0EBA0000000000000000032 /* Debug */,
@@ -237,7 +237,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		B0EBA0000000000000000021 /* Build configuration list for PBXProject "Rebeka" */ = {
+		B0EBA0000000000000000021 /* Build configuration list for PBXProject "Lilit" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				B0EBA0000000000000000030 /* Debug */,

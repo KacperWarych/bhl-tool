@@ -13,7 +13,7 @@ Kryteria: 30% innowacyjność, 20% realia kryzysu, 20% praktyczność na słabym
 - Ochrona przed zatruciem czadem (ludzie grzeją kuchenkami gazowymi, agregatami).
 
 **Podział pracy:**
-- **Apka na iPhone'a „Rebeka” (ten zespół):** zapis wolontariuszy przed kryzysem, karta z kodem QR do check-inu w punkcie
+- **Apka na iPhone'a „Lilit” (ten zespół):** zapis wolontariuszy przed kryzysem, karta z kodem QR do check-inu w punkcie
   i mapa offline (punkty pomocy, schrony PSP, szpitale). Rejestr osób potrzebujących pomocy jest TYLKO na laptopie (RODO).
 - **Agent (kolega):** silnik ACP, przydział zadań, rejestr osób wrażliwych, wykrywanie czadu. Korzysta z `agent/normalizacja.py` i bazy z `agent/serwer.py`.
 
@@ -40,18 +40,18 @@ ios/WolontariuszApp/API.swift               # POST {adres}/wolontariusze
 ios/WolontariuszApp/RejestracjaView.swift   # zakładka Zapis (Form, CV z PDF, walidacja, wysyłka)
 ios/WolontariuszApp/KartaView.swift         # zakładka Moja karta (kod QR, struct KodQR)
 ios/WolontariuszApp/MapaView.swift          # zakładka Mapa: punkty pomocy, schrony, szpitale, odległość, strzałka, Apple Maps
-ios/Rebeka.xcodeproj, ios/Info.plist, ios/README.md   # projekt Xcode i instrukcja
+ios/Lilit.xcodeproj, ios/Info.plist, ios/README.md   # projekt Xcode i instrukcja
 shared/mapa/*.json                          # punkty na mapę (PSP, OSM, koordynator); budowa: narzedzia/zbuduj_dane_mapy.py
 benchmark/benchmark_modeli.py               # porównanie modeli Ollamy na promptach z normalizacja.py
 ```
 
-**Uwaga:** pliki Swift zostały napisane bez kompilatora (w środowisku Linux). Pierwszy krok: otworzyć `ios/Rebeka.xcodeproj`, zbudować i poprawić błędy.
+**Uwaga:** pliki Swift zostały napisane bez kompilatora (w środowisku Linux). Pierwszy krok: otworzyć `ios/Lilit.xcodeproj`, zbudować i poprawić błędy.
 
 ## Co zostało do zrobienia w apce
 
 ### 1. Projekt Xcode (gotowy)
-- `ios/Rebeka.xcodeproj` (Xcode 16+, synchronizowane foldery: `ios/WolontariuszApp` + `shared`), iOS 17+, Swift 5,
-  nazwa na ekranie „Rebeka”, bundle id `pl.bhl.rebeka`. Klucze Info (ATS, sieć lokalna, lokalizacja) w `ios/Info.plist`.
+- `ios/Lilit.xcodeproj` (Xcode 16+, synchronizowane foldery: `ios/WolontariuszApp` + `shared`), iOS 17+, Swift 5,
+  nazwa na ekranie „Lilit”, bundle id `pl.bhl.lilit`. Klucze Info (ATS, sieć lokalna, lokalizacja) w `ios/Info.plist`.
 - Instrukcja uruchomienia na iPhonie: `ios/README.md`. Nieskompilowane do pierwszego Run w Xcode.
 
 ### 2. `RejestracjaView.swift` (napisane, nieskompilowane)
