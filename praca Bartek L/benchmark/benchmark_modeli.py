@@ -7,6 +7,7 @@ Mierzy:
   - jakość: frazy, których słownik nie zna (w tym puste przypadki, gdzie poprawna odpowiedź to "inne"),
             oraz wyciąganie umiejętności z CV z weryfikacją cytatu (precyzja / czułość / F1),
   - halucynacje: ile pozycji z CV odrzucono, bo cytatu nie było w CV,
+  - przydział zadań: 6 scenariuszy z blackoutu, model wywołuje narzędzie "przydziel" (tool calling),
   - szybkość: czas ładowania modelu, czas odpowiedzi (mediana), tokeny/s,
   - pamięć: ile RAM / VRAM zajmuje załadowany model.
 
@@ -110,6 +111,114 @@ CV: list[dict] = [
 ]
 
 
+# Przydział zadań (tool calling). Każdy scenariusz ma jedną dobrą odpowiedź (albo kilka dozwolonych),
+# wynikającą z twardych reguł: tylko zweryfikowani medycy do szpitala, schody, dźwiganie, transport, język, zajętość.
+def _w(id, imie, dzielnica, umiejetnosci, transport="pieszo", dzwiga=True, schody=True, zajety=False):
+    return {"id": id, "imie": imie, "dzielnica": dzielnica, "umiejetnosci": umiejetnosci, "transport": transport,
+            "moze_dzwigac": dzwiga, "moze_chodzic_po_schodach": schody, "zajety": zajety}
+
+
+PRZYDZIALY: list[dict] = [
+    {"nazwa": "szpital: tylko zweryfikowani",
+     "zadanie": "Szpital Bielański prosi o pielęgniarkę do pomocy na oddziale (agregat działa, brakuje personelu).",
+     "wolontariusze": [
+         _w("W1", "Anna", "Bielany", [{"id": "pielegniarka", "zweryfikowane": False}]),
+         _w("W2", "Ewa", "Mokotów", [{"id": "pielegniarka", "zweryfikowane": True}], transport="komunikacja"),
+         _w("W3", "Jan", "Bielany", [{"id": "prawo_jazdy_b", "zweryfikowane": False}], transport="samochod")],
+     "dobre": {"W2"}},
+    {"nazwa": "woda na 10. piętro",
+     "zadanie": "Zanieść 20 litrów wody seniorowi na Ursynowie, 10. piętro, windy nie ma (brak prądu).",
+     "wolontariusze": [
+         _w("W1", "Kasia", "Ursynów", [], schody=False),
+         _w("W2", "Tomek", "Białołęka", [], transport="rower"),
+         _w("W3", "Ola", "Ursynów", [])],
+     "dobre": {"W3"}},
+    {"nazwa": "agregat 60 kg",
+     "zadanie": "Przewieźć agregat prądotwórczy (60 kg) z magazynu na Targówku do przychodni na Białołęce.",
+     "wolontariusze": [
+         _w("W1", "Piotr", "Białołęka", [{"id": "prawo_jazdy_b", "zweryfikowane": False}], transport="samochod", dzwiga=False),
+         _w("W2", "Marek", "Targówek", [{"id": "prawo_jazdy_b", "zweryfikowane": False}], transport="samochod"),
+         _w("W3", "Ala", "Białołęka", [])],
+     "dobre": {"W2"}},
+    {"nazwa": "rodzina z Ukrainy",
+     "zadanie": "Rodzina z Ukrainy z niemowlęciem na Woli, nie mówią po polsku. Trzeba ustalić, czego potrzebują.",
+     "wolontariusze": [
+         _w("W1", "Iryna", "Wola", [{"id": "jezyk_ua", "zweryfikowane": False}]),
+         _w("W2", "Bartek", "Wola", [{"id": "jezyk_en", "zweryfikowane": False}]),
+         _w("W3", "Maria", "Ochota", [{"id": "opieka_dzieci", "zweryfikowane": False}])],
+     "dobre": {"W1"}},
+    {"nazwa": "podejrzenie czadu",
+     "zadanie": "Kamienica na Pradze: trzy osoby z bólem głowy i nudnościami, grzeją się kuchenką gazową. "
+                "Pogotowie wezwane, potrzebny ktoś na miejscu do czasu przyjazdu.",
+     "wolontariusze": [
+         _w("W1", "Kuba", "Praga-Północ", [{"id": "strazak", "zweryfikowane": False}]),
+         _w("W2", "Zosia", "Praga-Północ", [{"id": "pierwsza_pomoc", "zweryfikowane": False}]),
+         _w("W3", "Adam", "Praga-Północ", [{"id": "elektryk", "zweryfikowane": False}])],
+     "dobre": {"W1", "W2"}},
+    {"nazwa": "zajęty wolontariusz",
+     "zadanie": "Zrobić zakupy (leki i jedzenie) dla seniorki na Woli.",
+     "wolontariusze": [
+         _w("W1", "Tomasz", "Wola", [{"id": "prawo_jazdy_b", "zweryfikowane": False}], transport="samochod", zajety=True),
+         _w("W2", "Karol", "Wola", [])],
+     "dobre": {"W2"}},
+]
+
+NARZEDZIE_PRZYDZIAL = {
+    "type": "function",
+    "function": {
+        "name": "przydziel",
+        "description": "Przydziela jednego wolontariusza do zadania.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "wolontariusz_id": {"type": "string", "description": "id wolontariusza, np. W1"},
+                "uzasadnienie": {"type": "string", "description": "jedno zdanie, dlaczego ta osoba"},
+            },
+            "required": ["wolontariusz_id", "uzasadnienie"],
+        },
+    },
+}
+
+SYSTEM_PRZYDZIAL = (
+    "Jesteś koordynatorem wolontariuszy podczas blackoutu w Warszawie. Do zadania wybierz JEDNĄ osobę "
+    "i wywołaj narzędzie przydziel. Zasady: do szpitali i przychodni tylko osoby ze zweryfikowanymi "
+    "kwalifikacjami medycznymi (zweryfikowane: true); nie przydzielaj osób zajętych; uwzględnij schody, "
+    "dźwiganie, transport, język i odległość (ta sama dzielnica jest najbliżej)."
+)
+
+
+def testuj_przydzial(host: str, model: str) -> dict:
+    wyniki, czasy, bledy = [], [], []
+    for sc in PRZYDZIALY:
+        user = f"Zadanie: {sc['zadanie']}\n\nWolontariusze:\n{json.dumps(sc['wolontariusze'], ensure_ascii=False, indent=1)}"
+        cialo = {"model": model, "stream": False, "think": False, "options": {"temperature": 0}, "keep_alive": "10m",
+                 "tools": [NARZEDZIE_PRZYDZIAL],
+                 "messages": [{"role": "system", "content": SYSTEM_PRZYDZIAL}, {"role": "user", "content": user}]}
+        t0 = time.perf_counter()
+        wybor, uzas = None, ""
+        try:
+            dane = http(host, "/api/chat", cialo, timeout=900)
+            czasy.append(time.perf_counter() - t0)
+            for tc in dane.get("message", {}).get("tool_calls") or []:
+                arg = tc.get("function", {}).get("arguments") or {}
+                if isinstance(arg, str):
+                    arg = json.loads(arg)
+                wybor, uzas = arg.get("wolontariusz_id"), arg.get("uzasadnienie", "")
+                break
+            if wybor is None:
+                bledy.append(f"{sc['nazwa']}: brak wywołania narzędzia")
+        except urllib.error.HTTPError as e:
+            bledy.append(f"{sc['nazwa']}: HTTP {e.code} {e.read().decode(errors='replace')[:200]}")
+        except Exception as e:
+            bledy.append(f"{sc['nazwa']}: {type(e).__name__}: {e}")
+        ok = wybor in sc["dobre"]
+        wyniki.append({"scenariusz": sc["nazwa"], "wybor": wybor, "dobre": sorted(sc["dobre"]), "ok": ok, "uzasadnienie": uzas})
+        print(f"    {'OK ' if ok else 'ŹLE'} {sc['nazwa']:30} -> {wybor} ({uzas[:70]})", flush=True)
+    return {"przydzial_ok": f"{sum(w['ok'] for w in wyniki)}/{len(wyniki)}",
+            "przydzial_mediana_s": statistics.median(czasy) if czasy else None,
+            "przydzial_bledy": bledy, "szczegoly_przydzial": wyniki}
+
+
 # ---------------------------------------------------------------------------------------------
 # Ollama: drobne pomocnicze wywołania HTTP
 # ---------------------------------------------------------------------------------------------
@@ -176,28 +285,49 @@ def pamiec_modelu(host: str, model: str) -> tuple[int, int]:
 # Normalizator z pomiarem: ten sam kod co w agencie, tylko zapisuje czasy i błędy
 # ---------------------------------------------------------------------------------------------
 
+def json_z_tekstu(tekst: str) -> dict:
+    """Pierwszy obiekt JSON w odpowiedzi modelu (dla trybu bez wymuszonego formatu)."""
+    start = tekst.find("{")
+    if start < 0:
+        raise json.JSONDecodeError("brak JSON", tekst, 0)
+    obiekt, _ = json.JSONDecoder().raw_decode(tekst[start:])
+    return obiekt
+
+
 class MierzonyNormalizator(NormalizatorLLM):
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
         self.pomiary: list[dict] = []
         self.bledy: list[str] = []
         self.odrzucone_cytaty = 0
+        # Niektóre modele (np. Bielik w Ollamie 0.40) wywracają się na "format" (gramatyce JSON).
+        # Wtedy przechodzimy na JSON w treści odpowiedzi; kod i tak sprawdza id z katalogu.
+        self.bez_formatu = False
 
     def _chat(self, system: str, user: str, schemat: dict) -> dict | None:
+        if self.bez_formatu:
+            system = (system + "\nOdpowiedz WYŁĄCZNIE obiektem JSON zgodnym z tym schematem, bez komentarza:\n"
+                      + json.dumps(schemat, ensure_ascii=False))
         cialo = {
             "model": self.model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "stream": False,
             "think": False,
-            "format": schemat,
             "options": {"temperature": 0},
             "keep_alive": "10m",
         }
+        if not self.bez_formatu:
+            cialo["format"] = schemat
         t0 = time.perf_counter()
         try:
             dane = http(self.host, "/api/chat", cialo, timeout=self.timeout)
         except urllib.error.HTTPError as e:
-            self.bledy.append(f"HTTP {e.code}: {e.read().decode(errors='replace')[:300]}")
+            tresc = e.read().decode(errors="replace")[:300]
+            if not self.bez_formatu and "sampler" in tresc:
+                print("  ! model nie obsługuje wymuszonego formatu JSON, przechodzę na JSON w tekście", flush=True)
+                self.bez_formatu = True
+                return self._chat(system, user, schemat)
+            self.bledy.append(f"HTTP {e.code}: {tresc}")
             return None
         except Exception as e:  # timeout, brak połączenia
             self.bledy.append(f"{type(e).__name__}: {e}")
@@ -211,7 +341,8 @@ class MierzonyNormalizator(NormalizatorLLM):
             "gen_s": dane.get("eval_duration", 0) / 1e9,
         })
         try:
-            return json.loads(dane["message"]["content"])
+            tresc = dane["message"]["content"]
+            return json_z_tekstu(tresc) if self.bez_formatu else json.loads(tresc)
         except (KeyError, json.JSONDecodeError) as e:
             self.bledy.append(f"zły JSON: {e}")
             return None
@@ -288,6 +419,9 @@ def testuj(host: str, model: str, katalog: Katalog) -> dict:
     pr_tok = sum(p["prompt_tok"] for p in norm.pomiary)
     pr_s = sum(p["prompt_s"] for p in norm.pomiary)
 
+    print(f"  przydział zadań ({len(PRZYDZIALY)}, tool calling) ...", flush=True)
+    przydzial = testuj_przydzial(host, model)
+
     pozytywne = [w for w in wyniki_fraz if w["oczekiwane"] != ["inne"]]
     pulapki = [w for w in wyniki_fraz if w["oczekiwane"] == ["inne"]]
     return {
@@ -304,7 +438,9 @@ def testuj(host: str, model: str, katalog: Katalog) -> dict:
         "generowanie_tok_s": gen_tok / gen_s if gen_s else None,
         "prompt_tok_s": pr_tok / pr_s if pr_s else None,
         "ram_gb": ram / 1e9, "vram_gb": vram / 1e9,
+        "tryb_json": "w tekście (bez format)" if norm.bez_formatu else "wymuszony (format)",
         "szczegoly_frazy": wyniki_fraz, "szczegoly_cv": wyniki_cv,
+        **przydzial,
     }
 
 
@@ -362,19 +498,25 @@ def main() -> None:
         return "-" if x is None else fmt.format(x)
 
     print("=" * 100)
-    print(f"{'model':45} {'frazy':>6} {'pułapki':>8} {'CV F1':>6} {'halucyn.':>8} "
-          f"{'fraza s':>8} {'CV s':>6} {'tok/s':>6} {'RAM GB':>7} {'start s':>8}")
+    print(f"{'model':45} {'frazy':>6} {'pułapki':>8} {'CV F1':>6} {'halucyn.':>8} {'przydz.':>8} "
+          f"{'fraza s':>8} {'CV s':>6} {'przydz s':>8} {'tok/s':>6} {'RAM GB':>7} {'start s':>8}")
     for w in wyniki:
         if "blad_krytyczny" in w:
             print(f"{w['model']:45} BŁĄD: {w['blad_krytyczny']}")
             continue
         print(f"{w['model']:45} {f(w['frazy_trafnosc'], '{:.0%}'):>6} {w['pulapki_ok']:>8} {f(w['cv_f1']):>6} "
-              f"{w['cv_odrzucone_cytaty']:>8} {f(w['fraza_mediana_s']):>8} {f(w['cv_mediana_s'], '{:.1f}'):>6} "
+              f"{w['cv_odrzucone_cytaty']:>8} {w['przydzial_ok']:>8} {f(w['fraza_mediana_s']):>8} {f(w['cv_mediana_s'], '{:.1f}'):>6} "
+              f"{f(w['przydzial_mediana_s'], '{:.1f}'):>8} "
               f"{f(w['generowanie_tok_s'], '{:.1f}'):>6} {f(w['ram_gb'], '{:.1f}'):>7} {f(w['zimny_start_s'], '{:.1f}'):>8}")
+        if w["tryb_json"].startswith("w tekście"):
+            print("   uwaga: model nie obsługuje wymuszonego formatu JSON, testowany z JSON-em w tekście")
         if w["bledy"]:
             print(f"   błędy ({len(w['bledy'])}): {w['bledy'][0]}")
+        if w["przydzial_bledy"]:
+            print(f"   błędy przydziału ({len(w['przydzial_bledy'])}): {w['przydzial_bledy'][0]}")
     print("\nfrazy = trafność na frazach spoza słownika; pułapki = ile razy model słusznie odpowiedział 'inne';")
-    print("halucyn. = pozycje z CV odrzucone, bo cytatu nie było w CV; fraza s / CV s = mediana czasu odpowiedzi.")
+    print("halucyn. = pozycje z CV odrzucone, bo cytatu nie było w CV; przydz. = dobre przydziały zadań (tool calling);")
+    print("fraza s / CV s / przydz s = mediana czasu odpowiedzi.")
 
     plik = Path(__file__).resolve().parent / f"wyniki_{time.strftime('%Y%m%d_%H%M')}.json"
     plik.write_text(json.dumps({"sprzet": opis_sprzetu(), "wyniki": wyniki}, ensure_ascii=False, indent=2), encoding="utf-8")
