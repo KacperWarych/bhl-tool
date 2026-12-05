@@ -285,12 +285,21 @@ def pamiec_modelu(host: str, model: str) -> tuple[int, int]:
 # Normalizator z pomiarem: ten sam kod co w agencie, tylko zapisuje czasy i błędy
 # ---------------------------------------------------------------------------------------------
 
-def json_z_tekstu(tekst: str) -> dict:
-    """Pierwszy obiekt JSON w odpowiedzi modelu (dla trybu bez wymuszonego formatu)."""
-    start = tekst.find("{")
-    if start < 0:
+def json_z_tekstu(tekst: str, schemat: dict) -> dict:
+    """Pierwszy obiekt albo lista JSON w odpowiedzi modelu (tryb bez wymuszonego formatu).
+
+    Modele często zwracają samą listę zamiast {"umiejetnosci": [...]}; wtedy opakowujemy ją
+    w jedyne pole-tablicę ze schematu.
+    """
+    pozycje = [i for i in (tekst.find("{"), tekst.find("[")) if i >= 0]
+    if not pozycje:
         raise json.JSONDecodeError("brak JSON", tekst, 0)
-    obiekt, _ = json.JSONDecoder().raw_decode(tekst[start:])
+    obiekt, _ = json.JSONDecoder().raw_decode(tekst[min(pozycje):])
+    if isinstance(obiekt, list):
+        tablice = [k for k, v in schemat.get("properties", {}).items() if v.get("type") == "array"]
+        if len(tablice) != 1:
+            raise json.JSONDecodeError("lista zamiast obiektu", tekst, 0)
+        obiekt = {tablice[0]: obiekt}
     return obiekt
 
 
@@ -342,7 +351,7 @@ class MierzonyNormalizator(NormalizatorLLM):
         })
         try:
             tresc = dane["message"]["content"]
-            return json_z_tekstu(tresc) if self.bez_formatu else json.loads(tresc)
+            return json_z_tekstu(tresc, schemat) if self.bez_formatu else json.loads(tresc)
         except (KeyError, json.JSONDecodeError) as e:
             self.bledy.append(f"zły JSON: {e}")
             return None
