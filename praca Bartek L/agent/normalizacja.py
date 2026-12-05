@@ -146,12 +146,34 @@ class Katalog:
         return rozpoznane, nierozpoznane
 
 
+def json_z_tekstu(tekst: str, schemat: dict) -> dict:
+    """Pierwszy obiekt albo lista JSON w odpowiedzi modelu (tryb bez wymuszonego formatu).
+    Samą listę opakowujemy w jedyne pole-tablicę ze schematu (np. {"umiejetnosci": [...]})."""
+    pozycje = [i for i in (tekst.find("{"), tekst.find("[")) if i >= 0]
+    if not pozycje:
+        raise json.JSONDecodeError("brak JSON", tekst, 0)
+    obiekt, _ = json.JSONDecoder().raw_decode(tekst[min(pozycje):])
+    if isinstance(obiekt, list):
+        tablice = [k for k, v in schemat.get("properties", {}).items() if v.get("type") == "array"]
+        if len(tablice) != 1:
+            raise json.JSONDecodeError("lista zamiast obiektu", tekst, 0)
+        obiekt = {tablice[0]: obiekt}
+    return obiekt
+
+
 class NormalizatorLLM:
-    """Fallback na lokalnym modelu (Ollama). Gdy Ollama nie działa, zwraca puste wyniki zamiast się wywracać."""
+    """Fallback na lokalnym modelu (Ollama). Gdy Ollama nie działa, zwraca puste wyniki zamiast się wywracać.
+
+    Model: MODEL_NORMALIZACJA, a gdy nie ustawiony MODEL (domyślnie qwen3.5:4b, mieści się w 8 GB RAM).
+    Furtka na inne modele: modele, które w Ollamie nie obsługują wymuszonego formatu (np. Bielik 11B v3.1:
+    "Failed to initialize samplers"), przełączamy automatycznie na JSON w treści odpowiedzi. Bezpieczeństwo
+    zostaje w kodzie: id musi być w katalogu, a cytat z CV musi naprawdę być w CV.
+    """
 
     def __init__(self, katalog: Katalog, model: str | None = None, host: str | None = None, timeout: int = 120):
         self.katalog = katalog
-        self.model = model or os.environ.get("MODEL", "qwen3.5:4b")
+        self.model = model or os.environ.get("MODEL_NORMALIZACJA") or os.environ.get("MODEL", "qwen3.5:4b")
+        self.bez_formatu = False
         self.host = (host or os.environ.get("OLLAMA_HOST", "http://localhost:11434")).rstrip("/")
         self.timeout = timeout
         self.ids = [u["id"] for u in katalog.umiejetnosci]
@@ -160,21 +182,34 @@ class NormalizatorLLM:
         return "\n".join(f"- {u['id']}: {u['nazwa']} (np. {', '.join(u['synonimy'][:3])})" for u in self.katalog.umiejetnosci)
 
     def _chat(self, system: str, user: str, schemat: dict) -> dict | None:
+        if self.bez_formatu:
+            system += ("\nOdpowiedz WYŁĄCZNIE obiektem JSON zgodnym z tym schematem, bez komentarza:\n"
+                       + json.dumps(schemat, ensure_ascii=False))
         cialo = {
             "model": self.model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "stream": False,
             "think": False,  # bez "myślenia" = odpowiedź w sekundy, nie minuty
-            "format": schemat,
             "options": {"temperature": 0},
         }
+        if not self.bez_formatu:
+            cialo["format"] = schemat
         req = urllib.request.Request(
             f"{self.host}/api/chat", data=json.dumps(cialo).encode(), headers={"Content-Type": "application/json"}
         )
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as odp:
                 dane = json.loads(odp.read())
-            return json.loads(dane["message"]["content"])
+            tresc = dane["message"]["content"]
+            return json_z_tekstu(tresc, schemat) if self.bez_formatu else json.loads(tresc)
+        except urllib.error.HTTPError as e:
+            blad = e.read().decode(errors="replace")
+            if not self.bez_formatu and "sampler" in blad:
+                print(f"[NormalizatorLLM] {self.model} nie obsługuje format, przechodzę na JSON w tekście", file=sys.stderr)
+                self.bez_formatu = True
+                return self._chat(system, user, schemat)
+            print(f"[NormalizatorLLM] błąd modelu: HTTP {e.code} {blad[:200]}", file=sys.stderr)
+            return None
         except (urllib.error.URLError, TimeoutError, KeyError, json.JSONDecodeError) as e:
             print(f"[NormalizatorLLM] brak odpowiedzi modelu: {e}", file=sys.stderr)
             return None

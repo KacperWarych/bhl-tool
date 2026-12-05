@@ -142,8 +142,11 @@ Telefon i laptop w tej samej sieci (albo hotspot z laptopa). Adres IP laptopa wp
 
   Qwen: wystarczająca jakość, 2–3× szybszy, mieści się w 8 GB (kryterium „słaby sprzęt”), obsługuje `format`.
   Bielik lepiej rozumie polski, ale w Ollamie 0.40 wywraca się na `format` („Failed to initialize samplers”)
-  i potrzebuje 16 GB. Słabsze strony Qwena łata słownik synonimów: frazy, które pomylił (np. „znak wywoławczy”,
-  „telefon zaufania”, „wózek widłowy”), można dopisać do `shared/skills_catalog.json`.
+  i potrzebuje 16 GB. Słabsze strony Qwena łata słownik synonimów: frazy, które pomylił („bus”, „demencja”,
+  „znak wywoławczy”, „dla głuchych”, „wózka widłowego”, „telefon zaufania”), są już w `shared/skills_catalog.json`.
+- **Furtka na Bielika (bez zmian w kodzie):** `MODEL_NORMALIZACJA=SpeakLeash/bielik-11b-v3.1-instruct:Q4_K_M` zmienia model
+  tylko do czytania umiejętności (agent dalej na `MODEL`, domyślnie Qwen). `NormalizatorLLM` sam wykrywa model bez obsługi
+  `format` i przechodzi na JSON w treści odpowiedzi (także gołą listę); id z katalogu i cytaty z CV dalej sprawdza kod.
 
 ## Dla agenta (kolega), skrótowo
 - Import profili: `GET /wolontariusze`, obecni w punkcie: `GET /obecni` (albo bezpośrednio SQLite `wolontariusze.db`).
