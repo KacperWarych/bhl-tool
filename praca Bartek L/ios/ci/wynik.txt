@@ -1,0 +1,14 @@
+Commit: cf47068c2545ff9023533d6c84d1731168b6f108
+Data:   2026-12-05 19:25 UTC
+Xcode:  Xcode 26.3
+
+WYNIK: KOMPILACJA OK
+
+== Ostrzeżenia
+brak
+
+Zrzut: ci/zrzuty/1_zapis_pusty.png
+Zrzut: ci/zrzuty/2_zapis_wypelniony.png
+Zrzut: ci/zrzuty/3_karta.png
+Zrzut: ci/zrzuty/4_mapa.png
+Apka działa po uruchomieniu wszystkich zakładek.
