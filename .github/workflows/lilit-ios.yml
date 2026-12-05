@@ -1,0 +1,55 @@
+# Kompilacja apki Lilit na Macu w chmurze GitHuba (repo publiczne, więc minuty macOS są darmowe).
+# Wynik (OK / błędy kompilacji) i zrzuty ekranu z symulatora trafiają z powrotem na branch
+# do "praca Bartek L/ios/ci/", żeby dało się je przeczytać bez wchodzenia w zakładkę Actions.
+name: Lilit iOS
+
+on:
+  push:
+    branches: [claude/magical-davinci-xbmf21]
+    paths:
+      - "praca Bartek L/ios/**"
+      - "praca Bartek L/shared/**"
+      - ".github/workflows/lilit-ios.yml"
+      - "!praca Bartek L/ios/ci/wynik.txt"
+      - "!praca Bartek L/ios/ci/zrzuty/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lilit-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Kompilacja i zrzuty ekranu
+        run: bash "praca Bartek L/ios/ci/zbuduj_i_zrzuty.sh"
+
+      - name: Wynik z powrotem na branch
+        if: always() && github.event_name == 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "praca Bartek L/ios/ci/wynik.txt" "praca Bartek L/ios/ci/zrzuty" || true
+          git diff --cached --quiet && exit 0
+          git commit -m "CI: wynik kompilacji Lilit dla ${GITHUB_SHA::7}"
+          for i in 1 2 3; do
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep 5
+          done
+
+      - name: Zrzuty jako artefakt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lilit-ci
+          path: |
+            praca Bartek L/ios/ci/wynik.txt
+            praca Bartek L/ios/ci/zrzuty
+            praca Bartek L/ios/ci/build.log
