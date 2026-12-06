@@ -56,7 +56,7 @@ def page(title: str, body: str, c: Coordinator = None, error: str = "") -> str:
     err = f'<p class="err" role="alert">{_e(error)}</p>' if error else ""
     return (f"<!doctype html><html><head><meta charset='utf-8'><title>{_e(title)}</title>"
             f"<style>{STYLE}</style></head><body><nav><strong>BHL coordinator</strong> {point} | "
-            "<a href='/tasks'>Tasks</a><a href='/queue'>Queue</a><a href='/volunteers'>Volunteers</a><a href='/audit'>Audit log</a><a href='/needs'>Needs registry</a><a href='/fuel'>Fuel ledger</a><a href='/procedures'>Procedures</a><a href='/agent'>Coordinator chat</a><a href='/voice'>Voice and announcements</a><a href='/sync'>Point sync</a><a href='/paper'>Paper fallback</a>"
+            "<a href='/tasks'>Tasks</a><a href='/queue'>Queue</a><a href='/volunteers'>Volunteers</a><a href='/lilit'>Lilit check-in</a><a href='/audit'>Audit log</a><a href='/needs'>Needs registry</a><a href='/fuel'>Fuel ledger</a><a href='/procedures'>Procedures</a><a href='/agent'>Coordinator chat</a><a href='/voice'>Voice and announcements</a><a href='/sync'>Point sync</a><a href='/paper'>Paper fallback</a>"
             f"</nav><h1>{_e(title)}</h1>{err}{alert_html}{body}</body></html>")
 
 
@@ -100,20 +100,13 @@ def fatigue_controls(c: Coordinator, vid: str, staff: str) -> str:
             "<button>Record completed rest</button></form>")
 
 
-def volunteers_page(c: Coordinator, staff: str, error: str = "", form: Dict[str, List[str]] = None) -> str:
-    form = form or {}
+def registration_fields(form: Dict[str, List[str]], suggested=()) -> str:
+    """The registration fieldsets, shared by /volunteers and Lilit completion (ticket 16)."""
     val = lambda k: _e((form.get(k) or [""])[0])
-    rows = "".join(
-        f"<tr><td>{_e(v.id)}</td><td>{_e(v.name)}</td><td>{_e(v.contact)}</td>"
-        f"<td>{_e(' '.join(filter(None, [v.home_street, v.home_building, v.home_stairwell])))}</td>"
-        f"<td>{_e(', '.join(s + (' (verified)' if ok else '') for s, ok in sorted(v.skills.items())) or '-')}</td>"
-        f"<td>{_e(v.vetting)}</td><td>{_e(', '.join(v.availability))}</td>"
-        f"<td>{_e(reliability_text(c.reliability(v.id)))}</td>"
-        f"<td>{fatigue_controls(c, v.id, staff)}</td></tr>"
-        for v in c.list_volunteers())
     skill_boxes = "".join(
         f"<label><input type='checkbox' name='skills' value='{s}'"
-        f"{' checked' if s in form.get('skills', []) else ''}> {s}</label>" for s in SKILLS)
+        f"{' checked' if s in form.get('skills', []) else ''}> {s}"
+        f"{' <mark>model suggestion</mark>' if s in suggested else ''}</label>" for s in SKILLS)
     verified_boxes = "".join(
         f"<label><input type='checkbox' name='verified_skills' value='{s}'"
         f"{' checked' if s in form.get('verified_skills', []) else ''}> {s}</label>" for s in SKILLS)
@@ -122,11 +115,7 @@ def volunteers_page(c: Coordinator, staff: str, error: str = "", form: Dict[str,
         f"{' checked' if (form.get(k) or [''])[0] == o else ''}> {o}</label>" for o in ("yes", "no"))
     vetting = "".join(f"<option{' selected' if (form.get('vetting') or ['none'])[0] == l else ''}>{l}</option>"
                       for l in VETTING_LEVELS)
-    body = f"""
-<table><tr><th>ID</th><th>Name</th><th>Contact</th><th>Home</th><th>Skills</th><th>Vetting</th><th>Availability</th><th>Reliability (done ÷ closed)</th><th>Fatigue and safety</th></tr>{rows}</table>
-<h2>Register a volunteer</h2>
-<form method="post" action="/volunteers">{staff_field(staff)}
-<fieldset><legend>Required</legend>
+    return f"""<fieldset><legend>Required</legend>
 <p><label>Name <input name="name" required value="{val('name')}"></label>
 <label>Contact <input name="contact" required value="{val('contact')}"></label></p>
 <p>Home location: <label>street <input name="home_street" required value="{val('home_street')}"></label>
@@ -146,9 +135,28 @@ placeholder="08:00-12:00, 18:00-22:00" value="{val('availability')}"></label></p
 <label>Languages <input name="languages" value="{val('languages')}"></label>
 <label>Experience tags <input name="experience" value="{val('experience')}"></label></p>
 <p><label><input type="checkbox" name="car" value="1"{' checked' if form.get('car') else ''}> has a car</label>
+<label><input type="checkbox" name="bike" value="1"{' checked' if form.get('bike') else ''}> has a bike</label>
 <label>fuel litres <input name="fuel_litres" type="number" step="0.5" min="0" value="{val('fuel_litres')}"></label>
 <label>Constraints <input name="constraints" value="{val('constraints')}"></label></p></fieldset>
-<button>Register</button></form>"""
+"""
+
+
+def volunteers_page(c: Coordinator, staff: str, error: str = "", form: Dict[str, List[str]] = None) -> str:
+    form = form or {}
+    val = lambda k: _e((form.get(k) or [""])[0])
+    rows = "".join(
+        f"<tr><td>{_e(v.id)}</td><td>{_e(v.name)}</td><td>{_e(v.contact)}</td>"
+        f"<td>{_e(' '.join(filter(None, [v.home_street, v.home_building, v.home_stairwell])))}</td>"
+        f"<td>{_e(', '.join(s + (' (verified)' if ok else '') for s, ok in sorted(v.skills.items())) or '-')}</td>"
+        f"<td>{_e(v.vetting)}</td><td>{_e(', '.join(v.availability))}</td>"
+        f"<td>{_e(reliability_text(c.reliability(v.id)))}</td>"
+        f"<td>{fatigue_controls(c, v.id, staff)}</td></tr>"
+        for v in c.list_volunteers())
+    body = f"""
+<table><tr><th>ID</th><th>Name</th><th>Contact</th><th>Home</th><th>Skills</th><th>Vetting</th><th>Availability</th><th>Reliability (done ÷ closed)</th><th>Fatigue and safety</th></tr>{rows}</table>
+<h2>Register a volunteer</h2>
+<form method="post" action="/volunteers">{staff_field(staff)}
+{registration_fields(form)}<button>Register</button></form>"""
     if form.get('voice_intake_id'):
         draft_id = val('voice_intake_id')
         body = body.replace('<button>Register</button>',
@@ -177,21 +185,28 @@ def reliability_text(r: dict) -> str:
 
 def register_volunteer(c: Coordinator, form: Dict[str, List[str]]) -> str:
     one = lambda k: (form.get(k) or [""])[0]
+    return c.register_volunteer(
+        one("actor"), voice_intake_id=one("voice_intake_id"),
+        voice_confirmed=one("voice_confirmed") == "yes", **registration_kwargs(form))
+
+
+def registration_kwargs(form: Dict[str, List[str]]) -> dict:
+    one = lambda k: (form.get(k) or [""])[0]
     csv = lambda k: [s.strip() for s in one(k).split(",") if s.strip()]
     skills = form.get("skills", [])
     if not skills and not form.get("no_skills"):
         raise CoordinatorError("skills are required: tick the skills, or 'none of these'")
     resources = {}
-    if form.get("car"):
-        resources["car"] = True
+    for key in ("car", "bike"):
+        if form.get(key):
+            resources[key] = True
     if one("fuel_litres"):
         try:
             resources["fuel_litres"] = float(one("fuel_litres"))
         except ValueError:
             raise CoordinatorError("fuel litres must be a number")
-    return c.register_volunteer(
-        one("actor"), voice_intake_id=one("voice_intake_id"),
-        voice_confirmed=one("voice_confirmed") == "yes", name=one("name"), contact=one("contact"), home_street=one("home_street"),
+    return dict(
+        name=one("name"), contact=one("contact"), home_street=one("home_street"),
         home_building=one("home_building"), home_stairwell=one("home_stairwell"), skills=skills,
         verified_skills=form.get("verified_skills", []), can_carry_20kg=one("can_carry_20kg") or None,
         can_climb_10_floors=one("can_climb_10_floors") or None,
@@ -795,6 +810,10 @@ def route(c: Coordinator, method: str, path: str, form, staff: str) -> Response:
     parts = [p for p in path.split("/") if p]
     try:
         if method == "GET":
+            if parts == ['lilit']:
+                return Response(lilit_page(c, staff))
+            if len(parts) == 2 and parts[0] == 'lilit':
+                return Response(lilit_intake_page(c, parts[1], staff))
             if parts == ['sync']:
                 return Response(sync_page(c, staff))
             if parts == ['voice']:
@@ -898,6 +917,18 @@ def route(c: Coordinator, method: str, path: str, form, staff: str) -> Response:
                     checked_out_at=value('checked_out_at'), expected_return=value('expected_return'),
                     fuel_used_litres=value('fuel_used_litres'), paper_ref=value('paper_ref'))
                 return Response(paper_page(c, staff, result=result))
+            if parts == ['lilit', 'scan']:
+                intake = c.scan_lilit_card(staff, (form.get('qr') or [''])[0])
+                return redirect(f"/lilit/{quote(intake['lilit_id'])}", staff)
+            if len(parts) == 3 and parts[0] == 'lilit' and parts[2] in ('complete', 'check-in'):
+                energy = _energy(form)
+                vid = c.volunteer_for_lilit_id(parts[1])
+                if parts[2] == 'complete':
+                    vid = c.complete_lilit_intake(parts[1], staff, **registration_kwargs(form))
+                elif vid is None:
+                    raise CoordinatorError("complete this sign-up before checking in")
+                c.check_in(vid, staff, energy)
+                return redirect("/volunteers", staff)
             if parts == ['batch']:
                 c.run_batches()
                 return redirect('/queue', staff)
@@ -958,7 +989,86 @@ def route(c: Coordinator, method: str, path: str, form, staff: str) -> Response:
     return Response(page("Not found", "", c), "404 Not Found")
 
 
+# -- Lilit sign-ups and QR check-in (ticket 16) --------------------------------
+def lilit_page(c: Coordinator, staff: str, error: str = "", qr: str = "") -> str:
+    rows = "".join(
+        f"<tr><td><a href='/lilit/{_e(i['lilit_id'])}'>{_e(i['profile']['name'])}</a></td>"
+        f"<td>{_e(i['profile'].get('district', ''))}</td><td>{_e(i['source'])}</td>"
+        f"<td>{_e(i['received_at'])}</td></tr>" for i in c.pending_lilit_intakes())
+    table = (f"<table><tr><th>Name</th><th>District</th><th>From</th><th>Received</th></tr>{rows}</table>"
+             if rows else "<p>No sign-ups are waiting.</p>")
+    body = f"""<p>Scan the volunteer's Lilit card (tab "Moja karta"). A scanner types the code into the box;
+you can also paste it. Volunteers never check themselves in.</p>
+<form method="post" action="/lilit/scan">{staff_field(staff)}
+<p><label>QR code <textarea name="qr" rows="3" cols="70" required autofocus>{_e(qr)}</textarea></label></p>
+<button>Find volunteer</button></form>
+<h2>Sign-ups waiting for completion</h2>
+<p>These people signed up on their phones. They are not volunteers yet and are never proposed for tasks
+until a staff member completes their record in person.</p>{table}"""
+    return page("Lilit check-in", body, c, error)
+
+
+def _lilit_form(prefill: dict) -> Dict[str, List[str]]:
+    f = prefill["fields"]
+    yn = lambda v: ["yes" if v else "no"] if isinstance(v, bool) else []
+    form = {"name": [f["name"]], "contact": [f["contact"]], "home_street": [f["home_street"]],
+            "skills": list(f["skills"]), "languages": [", ".join(f["languages"])],
+            "experience": [", ".join(f["experience"])], "constraints": [f["constraints"]],
+            "can_carry_20kg": yn(f["can_carry_20kg"]), "can_climb_10_floors": yn(f["can_climb_10_floors"])}
+    for key in ("car", "bike"):
+        if f["own_resources"].get(key):
+            form[key] = ["1"]
+    return form
+
+
+ENERGY_FIELD = ("<p><label>Energy now, asked of the volunteer (1 exhausted – 5 fresh) "
+                "<input name='energy' type='number' min='1' max='5' required></label></p>")
+
+
+def lilit_intake_page(c: Coordinator, lilit_id: str, staff: str, error: str = "", form=None) -> str:
+    intake = c.lilit_intake(lilit_id)
+    name = intake["profile"]["name"]
+    if intake["complete"]:
+        vid = intake["volunteer_id"]
+        body = (f"<p class='ok'>{_e(name)} is volunteer <a href='/volunteers'>{_e(vid)}</a>.</p>"
+                f"<form method='post' action='/lilit/{_e(lilit_id)}/check-in'>{staff_field(staff)}{ENERGY_FIELD}"
+                "<button>Check in</button></form><p><a href='/lilit'>Scan the next card</a></p>")
+        return page(f"Check in {name}", body, c, error)
+    pre = c.lilit_prefill(lilit_id)
+    form = form or _lilit_form(pre)
+    suggested = pre["suggested_skills"]
+    notes = "".join(f"<li>{_e(m)}</li>" for m in pre["missing"])
+    extra = ""
+    if suggested or pre["suggested_languages"]:
+        extra += ("<p>The local model suggested: <mark>" + _e(", ".join(suggested + pre["suggested_languages"]))
+                  + "</mark>. They are not ticked: ask the volunteer, and tick only what they confirm.</p>")
+    if pre["unrecognised"]:
+        extra += "<p>Not recognised from the sign-up: " + _e("; ".join(pre["unrecognised"])) + "</p>"
+    body = f"""<p>{_e(name)} signed up {'on the Lilit app' if intake['source'] == 'app' else 'from a scanned card only'}.
+Check every field with the volunteer in person. All skills stay unverified until you tick
+"verified against a document".</p>
+<div class="err"><p>Still needed:</p><ul>{notes}</ul></div>{extra}
+<form method="post" action="/lilit/{_e(lilit_id)}/complete">{staff_field(staff)}
+{registration_fields(form, suggested)}{ENERGY_FIELD}<button>Register and check in</button></form>"""
+    return page(f"Complete sign-up: {name}", body, c, error)
+
+
+def _energy(form) -> str:
+    value = (form.get("energy") or [""])[0].strip()
+    if value not in ("1", "2", "3", "4", "5"):
+        raise CoordinatorError("energy is required: a self-report from 1 (exhausted) to 5")
+    return value
+
+
 def _form_error(c, parts, form, staff, message, status) -> Response:
+    if parts == ['lilit', 'scan']:
+        return Response(lilit_page(c, staff, message, (form.get('qr') or [''])[0]), status)
+    if len(parts) == 3 and parts[0] == 'lilit':
+        try:
+            return Response(lilit_intake_page(c, parts[1], staff, message,
+                                              form if parts[2] == 'complete' else None), status)
+        except CoordinatorError:
+            pass
     if parts and parts[0] == 'voice':
         return Response(voice_page(c, staff, message, (form.get('text') or [''])[0]), status)
     if parts == ["volunteers"]:
@@ -975,13 +1085,20 @@ def _form_error(c, parts, form, staff, message, status) -> Response:
     return Response(page("Error", "", c, message), status)
 
 
-def serve(db_path: str, host: str = "127.0.0.1", port: int = 8765) -> None:
+def serve(db_path: str, host: str = "127.0.0.1", port: int = 8765, phone_api: bool = False,
+          phone_host: str = "0.0.0.0", phone_port: int = 8000, skill_model: bool = True) -> None:
     from wsgiref.simple_server import make_server
     Coordinator(db.connect(db_path)).conn.close()  # fail fast if not initialised
     try:
         httpd = make_server(host, port, make_app(db_path))
     except OSError as e:
         raise CoordinatorError(f"cannot listen on {host}:{port}: {e}")
+    phone = None
+    if phone_api:  # ticket 16: separate listener, sign-ups and catalog only
+        from .phone_api import start_phone_server
+        phone = start_phone_server(db_path, phone_host, phone_port, skill_model)
+        print(f"Lilit phone API on http://{phone_host}:{phone_port}/ (sign-ups only"
+              f"{', skill model on' if skill_model else ''})")
     with httpd:
         print(f"BHL coordinator on http://{host}:{port}/ (offline, Ctrl+C to stop)")
         httpd.timeout = 1
@@ -994,3 +1111,5 @@ def serve(db_path: str, host: str = "127.0.0.1", port: int = 8765) -> None:
                 httpd.handle_request()
         finally:
             monitor.conn.close()
+            if phone:
+                phone.shutdown()

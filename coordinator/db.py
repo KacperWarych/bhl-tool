@@ -9,13 +9,14 @@ from typing import Optional
 
 from .catalog import CATALOG
 
-SCHEMA_VERSION = 13  # 2: task outcomes, refusals, lifecycle trigger (ticket 02)
+SCHEMA_VERSION = 14  # 2: task outcomes, refusals, lifecycle trigger (ticket 02)
 #                     3: proposals.ranking, the recorded fallback ranking (ticket 03)
 #                     4: check-ins, warm rests, check-outs, overdue alerts (ticket 04)
 #                     5: shift pairs and address outcomes (ticket 05)
 #                     6: task deadlines (ticket 06)
 #                    12: paper re-entries and flagged limit breaches (ticket 14)
 #                    13: staff-adopted check-interval policies (ticket 15)
+#                    14: Lilit phone sign-ups waiting for staff completion (ticket 16)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -418,6 +419,22 @@ for _operation in ('UPDATE', 'DELETE'):
                f"BEFORE {_operation} ON check_policies BEGIN "
                f"SELECT RAISE(ABORT, 'check_policies is append-only'); END;\n")
 
+
+# Ticket 16: Lilit phone sign-ups and QR scans. A row without volunteer_id is
+# an incomplete sign-up: it is not a volunteer and can never be proposed.
+# lilit_id is the app's global UUID, so sync merges one person across points.
+SCHEMA += """
+CREATE TABLE IF NOT EXISTS lilit_intakes (
+    lilit_id     TEXT PRIMARY KEY CHECK (length(lilit_id) BETWEEN 8 AND 64),
+    source       TEXT NOT NULL CHECK (source IN ('app', 'qr')),
+    profile      TEXT NOT NULL,
+    received_at  TEXT NOT NULL,
+    updated_at   TEXT NOT NULL,
+    volunteer_id TEXT UNIQUE REFERENCES volunteers(id),
+    completed_by TEXT,
+    completed_at TEXT
+);
+"""
 
 def connect(path: str) -> sqlite3.Connection:
     conn = sqlite3.connect(path)

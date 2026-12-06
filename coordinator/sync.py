@@ -35,6 +35,11 @@ CREATE TRIGGER IF NOT EXISTS sync_changes_no_delete BEFORE DELETE ON sync_change
 """
 
 
+# Tables whose primary key is already globally unique (registry IDs, Lilit UUIDs).
+GLOBAL_KEY_TABLES = ('needs', 'volunteers', 'task_instances', 'proposals', 'sync_requests',
+                     'sync_acceptances', 'lilit_intakes')
+
+
 def tables(conn):
     return [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table' "
             "AND name NOT LIKE 'sqlite_%' AND name NOT IN ('meta','task_types','sync_changes')")]
@@ -52,7 +57,7 @@ def install(conn):
         keys = [r[1] for r in sorted(cols, key=lambda r: r[5]) if r[5]]
         names = [r[1] for r in cols]
         key = "json_array(" + ','.join('NEW.' + k for k in keys) + ')'
-        if table not in ('needs', 'volunteers', 'task_instances', 'proposals', 'sync_requests', 'sync_acceptances'):
+        if table not in GLOBAL_KEY_TABLES:
             key = "json_array((SELECT value FROM meta WHERE key='point_id')," + ','.join('NEW.' + k for k in keys) + ')'
         pairs = ','.join(f"'{n}',NEW.{n}" for n in names)
         patch = f'json_object({pairs})'
@@ -74,7 +79,7 @@ def install(conn):
         for row in conn.execute(f'SELECT * FROM {table}').fetchall():
             record = dict(row)
             rowkey = [record[k] for k in keys]
-            if table not in ('needs', 'volunteers', 'task_instances', 'proposals', 'sync_requests', 'sync_acceptances'):
+            if table not in GLOBAL_KEY_TABLES:
                 rowkey.insert(0, conn.execute("SELECT value FROM meta WHERE key='point_id'").fetchone()[0])
             encoded = json.dumps(rowkey, separators=(',', ':'))
             if not conn.execute('SELECT 1 FROM sync_changes WHERE table_name=? AND row_key=?', (table, encoded)).fetchone():

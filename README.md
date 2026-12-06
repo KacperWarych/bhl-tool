@@ -21,6 +21,7 @@ Implemented so far (tickets in `.scratch/volunteer-coordinator/issues/`):
 - 13: encrypted offline runner diffs, field merges, shared safety visits and read-only HQ
 - 14: black-and-white printable rosters, route sheets and pending checks; paper re-entry with flagged limit breaches
 - 15: tabletop simulation (synthetic city, model off and on a battery budget), metrics, worked examples 1–6 as tests, scale report and staff-adopted check intervals
+- 16: Lilit phone sign-ups and QR check-in, Ollama as the default local model, ACP agent for JetBrains AI Chat
 
 ## Requirements
 
@@ -1050,3 +1051,87 @@ re-entered.
 ```sh
 python3 -m unittest tests.test_paper
 ```
+
+## Ticket 16: Lilit phone app, Ollama and ACP
+
+Plan and decisions: `.scratch/volunteer-coordinator/issues/16-merge-lilit.md`.
+The iOS app itself lives in `praca Bartek L/ios/` and is unchanged.
+
+### Phone sign-ups (optional)
+
+Staff registration in `/volunteers` stays the baseline and always works.
+To also accept sign-ups from the Lilit app on the point's Wi-Fi:
+
+```sh
+python3 -m coordinator --db data/point-a.sqlite serve --phone-api
+# staff UI: http://127.0.0.1:8765/   phones: http://<laptop IP>:8000/
+```
+
+In Lilit, enter `http://<laptop IP>:8000` as the server address. The phone
+API (`coordinator/phone_api.py`) offers only `POST /wolontariusze` and
+`GET /katalog`, with size and rate limits and no password. A sign-up is
+**incomplete**: it is not a volunteer and is never proposed. Skills are
+recomputed on the laptop from the typed text and CV with Lilit's dictionary
+(`coordinator/skill_intake.py`) and mapped to the coordinator's skills; CV
+text and LinkedIn links are not stored. With `--no-skill-model` the local
+model is not asked about phrases the dictionary did not recognise.
+
+### Check-in from the QR card
+
+Open **Lilit check-in** (`/lilit`), scan the volunteer's card (a USB or
+Bluetooth scanner types it into the box) and ask their energy (1–5). The
+first time, staff complete the record in person: street, hours in the cold,
+availability, and the skills the volunteer confirms. Model suggestions are
+shown but never ticked. Every skill stays unverified until a document is
+checked. Volunteers never check themselves in.
+
+### Ollama
+
+`BHL_LLM=on` now uses Ollama on this laptop with `qwen3.5:4b`
+(chosen in `praca Bartek L/benchmark/`):
+
+```sh
+ollama pull qwen3.5:4b          # before the crisis, with internet
+BHL_LLM=on python3 -m coordinator --db data/point-a.sqlite serve --phone-api
+```
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `BHL_LLM` | `off` | `on` enables model ranking (rules remain the fallback) |
+| `BHL_LLM_RUNTIME` | `ollama`, or `llama.cpp` when `BHL_LLM_MODEL` is set | which runtime ranks |
+| `BHL_OLLAMA_MODEL` | `qwen3.5:4b` | Ollama model for ranking and skills |
+| `BHL_SKILL_MODEL` | `BHL_OLLAMA_MODEL` | separate model for reading skills only |
+| `OLLAMA_HOST` | `http://127.0.0.1:11434` | must be this laptop; any other host is refused |
+| `BHL_LLM_TIMEOUT` | `60` | seconds per ranking |
+
+`coordinator/ollama.py` is the only module allowed to open a connection, and
+only to loopback; `tests/test_offline.py` and `tests/test_ollama_loopback.py`
+enforce this.
+
+### ACP agent (JetBrains AI Chat)
+
+```sh
+python3 -m coordinator --db data/point-a.sqlite acp --as ewa
+```
+
+speaks the Agent Client Protocol over stdio. Add it in `~/.jetbrains/acp.json`
+(AI Chat → ⋯ → Add Custom Agent), with absolute paths:
+
+```json
+{
+  "agent_servers": {
+    "BHL coordinator": {
+      "command": "/usr/bin/python3",
+      "args": ["-m", "coordinator", "--db", "/absolute/path/data/point-a.sqlite", "acp", "--as", "ewa"],
+      "env": {"PYTHONPATH": "/absolute/path/to/bhl_tool", "BHL_LLM": "on"}
+    }
+  }
+}
+```
+
+Questions run the allowlisted chat tools of ticket 11 and appear as tool
+calls. The only write is `accept <task id> <volunteer id>`: the IDE asks the
+person to allow it each time (`session/request_permission`), and it is
+recorded under the `--as` name. Anything but an explicit "allow" assigns
+nobody.
+

@@ -323,7 +323,11 @@ class OfflineTest(unittest.TestCase):
     def test_package_imports_no_network_clients(self):
         banned = {"urllib.request", "http.client", "requests", "httpx", "aiohttp", "socket",
                   "smtplib", "ftplib", "urllib3"}
+        # Ticket 16 (Q16): ollama.py may use urllib.request, and only towards loopback
+        # (enforced by tests/test_ollama_loopback.py).
+        loopback_only = {"ollama.py": {"urllib.request"}}
         for path in (ROOT / "coordinator").glob("*.py"):
+            allowed = loopback_only.get(path.name, set())
             tree = ast.parse(path.read_text())
             for node in ast.walk(tree):
                 names = []
@@ -333,7 +337,7 @@ class OfflineTest(unittest.TestCase):
                     names = [node.module]
                 for n in names:
                     with self.subTest(file=path.name, module=n):
-                        self.assertNotIn(n, banned)
+                        self.assertNotIn(n, banned - allowed)
 
 
 if __name__ == "__main__":

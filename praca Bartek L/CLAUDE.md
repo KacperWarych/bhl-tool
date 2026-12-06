@@ -15,12 +15,13 @@ Kryteria: 30% innowacyjność, 20% realia kryzysu, 20% praktyczność na słabym
 **Podział pracy:**
 - **Apka na iPhone'a „Lilit” (ten zespół):** zapis wolontariuszy przed kryzysem, karta z kodem QR do check-inu w punkcie
   i mapa offline (punkty pomocy, schrony PSP, szpitale). Rejestr osób potrzebujących pomocy jest TYLKO na laptopie (RODO).
-- **Agent (kolega):** silnik ACP, przydział zadań, rejestr osób wrażliwych, wykrywanie czadu. Korzysta z `agent/normalizacja.py` i bazy z `agent/serwer.py`.
+- **Agent (kolega):** koordynator w `coordinator/` (katalog główny repo): przydział zadań, rejestr potrzebujących, ACP. Od ticketu 16
+  przyjmuje też zapisy z apki (`serve --phone-api`, port 8000) i robi check-in z kodu QR. Plan: `.scratch/volunteer-coordinator/issues/16-merge-lilit.md`.
 
 ## Decyzje już podjęte (nie zmieniać bez powodu)
 
 - **Zapis przed kryzysem, przydział w trakcie.** Nie wiadomo, kto z zapisanych faktycznie przyjdzie, więc zadania dostają tylko osoby po check-inie (skan QR w punkcie).
-- **Kod QR zawiera skrót profilu**, więc check-in działa, nawet jeśli laptop koordynatora nie ma tej osoby w bazie (serwer zakłada wtedy rekord z danych QR).
+- **Kod QR zawiera skrót profilu**, więc check-in działa, nawet jeśli laptop koordynatora nie ma tej osoby w bazie (obsługa na stronie „Lilit check-in” zakłada wtedy zgłoszenie z danych QR).
 - **Bez płatności w apce.** Odrzucone: BLIK i karty nie działają offline, kolejkowanie płatności = podwójne wydawanie, potrzebna licencja KNF. Co najwyżej jeden slajd „kierunki rozwoju”.
 - **LLM tylko wyciąga dane z tekstu, decyzje podejmuje zwykły kod.** Mniej halucynacji, szybciej na słabym sprzęcie.
 - **Kwalifikacje medyczne mają status `zweryfikowane: false`** do czasu ręcznej weryfikacji. Do szpitala idą tylko zweryfikowani.
@@ -30,9 +31,8 @@ Kryteria: 30% innowacyjność, 20% realia kryzysu, 20% praktyczność na słabym
 
 ```
 shared/skills_catalog.json        # słownik umiejętności (26 pozycji, synonimy PL/EN/UA). WSPÓLNY dla apki i agenta
-agent/normalizacja.py             # normalizacja umiejętności: słownik + fallback LLM (Ollama). PRZETESTOWANE
-agent/serwer.py                   # FastAPI: zapis z apki, lista, check-in QR, obecni. PRZETESTOWANE
-agent/requirements.txt
+agent/normalizacja.py             # normalizacja umiejętności (używa jej benchmark); koordynator ma kopię w coordinator/skill_intake.py
+# agent/serwer.py usunięty (ticket 16): zapis z apki przyjmuje koordynator, coordinator/phone_api.py
 ios/WolontariuszApp/WolontariuszApp.swift   # @main + TabView (Zapis / Moja karta / Mapa)
 ios/WolontariuszApp/Models.swift            # ProfilWolontariusza, Transport, MagazynProfilu (UserDefaults)
 ios/WolontariuszApp/SkillCatalog.swift      # port algorytmu z normalizacja.py
@@ -99,11 +99,13 @@ Serwer nie ufa w 100% klientowi: przelicza umiejętności jeszcze raz, a frazy n
 ```json
 {"v": 1, "id": "UUID", "n": "Marek Nowak", "t": "+48600100200", "d": "Mokotów", "s": ["pierwsza_pomoc", "prawo_jazdy_b"]}
 ```
-Check-in: `POST /checkin` z `{"qr": "<cała treść kodu>"}` albo `{"id": "..."}`.
+Check-in robi tylko obsługa punktu: skan kodu na stronie `/lilit` w panelu koordynatora, z oceną energii 1–5.
+`POST /checkin` z telefonu zwraca 403 (decyzja z ticketu 16: wolontariusz nie melduje się sam).
 
 ## Normalizacja umiejętności
 
-Algorytm jest identyczny w `normalizacja.py` i `SkillCatalog.swift`. **Zmieniasz jedno, zmień drugie.**
+Algorytm jest identyczny w `normalizacja.py`, `SkillCatalog.swift` i `coordinator/skill_intake.py`. **Zmieniasz jedno, zmień wszystkie trzy.**
+Koordynator tłumaczy polskie id na swoje (`PL_TO_SKILL` w `coordinator/skill_intake.py`); id bez odpowiednika trafiają do `experience`.
 1. Tokenizacja: małe litery, `ł→l`, usunięcie polskich znaków, wycięcie stopwords („kurs”, „mam”, „jezyk”, …).
 2. Tokeny pasują, gdy są równe, mają wspólny prefiks ≥4 znaki, ≥ (krótszy − 2) i ≥ (dłuższy − 4) (odmiana: pomoc/pomocy;
    ostatni warunek blokuje krótkie słowa łapiące długie: przez ≠ przedszkolanka),
@@ -117,12 +119,13 @@ Szybki test: `cd agent && python normalizacja.py "kurs pomocy pierwszej, prawko,
 (z LLM: `UZYJ_LLM=1 MODEL=qwen3.5:4b python normalizacja.py "..."`).
 
 ## Uruchomienie serwera
+Serwer FastAPI został zastąpiony koordynatorem (ticket 16). Z katalogu głównego repo:
 ```
-cd agent
-pip install -r requirements.txt
-uvicorn serwer:app --host 0.0.0.0 --port 8000      # UZYJ_LLM=0, gdy nie ma Ollamy
+python3 -m coordinator --db data/point-a.sqlite init --point-id PA --point-name "Punkt A"   # raz
+python3 -m coordinator --db data/point-a.sqlite serve --phone-api    # panel: 127.0.0.1:8765, telefony: :8000
 ```
-Telefon i laptop w tej samej sieci (albo hotspot z laptopa). Adres IP laptopa wpisać w apce.
+Telefon i laptop w tej samej sieci (albo hotspot z laptopa). W apce adres `http://<IP laptopa>:8000`; ścieżki i JSON bez zmian.
+Bez Ollamy działa sam słownik (`--no-skill-model`, żeby w ogóle nie pytać modelu).
 
 ## Model lokalny (DECYZJA: jeden model, `qwen3.5:4b`)
 - Ollama, `qwen3.5:4b` (ok. 3,4 GB do pobrania, 3,7 GB w RAM). Działa na laptopie z 8 GB. Tekst, narzędzia (tool calling) i wymuszony JSON.
@@ -149,8 +152,9 @@ Telefon i laptop w tej samej sieci (albo hotspot z laptopa). Adres IP laptopa wp
   `format` i przechodzi na JSON w treści odpowiedzi (także gołą listę); id z katalogu i cytaty z CV dalej sprawdza kod.
 
 ## Dla agenta (kolega), skrótowo
-- Import profili: `GET /wolontariusze`, obecni w punkcie: `GET /obecni` (albo bezpośrednio SQLite `wolontariusze.db`).
-- Pola w bazie: `umiejetnosci` (JSON z `id`, `metoda`: slownik / llm / llm_cv / qr, `wymaga_weryfikacji`, `zweryfikowane`), `obecny`, `checkin_at`.
+- Zgłoszenie z apki trafia do tabeli `lilit_intakes` w bazie punktu jako *niekompletne*: to jeszcze nie wolontariusz i nie dostaje
+  zadań, dopóki obsługa nie uzupełni danych na żywo (ulica, ile godzin na zimnie, dostępność) przy pierwszym check-inie.
+- Umiejętności z modelu (`llm`, `llm_cv`) są tylko podpowiedzią dla obsługi; wszystkie są niezweryfikowane do sprawdzenia dokumentu.
 - Pomysły do rdzenia agenta: rejestr gospodarstw z oceną ryzyka (kto grzeje spalaniem, czy ma czujnik czadu), wykrywanie czadu
   (objawy jak grypa bez gorączki + kilka osób w jednym budynku = alarm, reguła w kodzie, nie w LLM), cykliczne check-iny z osobami
   wysokiego ryzyka (brak odpowiedzi = pilna wizyta), dobór do szpitali tylko spośród zweryfikowanych, zgoda operatora przez

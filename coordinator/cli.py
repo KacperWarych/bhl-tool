@@ -107,6 +107,8 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser('ask', help='offline coordinator chat; tool results only, no assignment authority')
     s.add_argument('question')
     s.add_argument('--as', dest='actor', required=True)
+    s = sub.add_parser('acp', help='Agent Client Protocol over stdio (JetBrains AI Chat); acceptances need permission')
+    s.add_argument('--as', dest='actor', required=True, help='staff name recorded for every action')
     s = sub.add_parser('voice-intake', help='prepare a Polish voice draft; confirm separately in the web form')
     s.add_argument('--as', dest='actor', required=True)
     source = s.add_mutually_exclusive_group(required=True)
@@ -281,6 +283,12 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("serve", help="run the local web UI")
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8765)
+    s.add_argument("--phone-api", action="store_true",
+                   help="also accept Lilit phone sign-ups on the point's Wi-Fi (ticket 16)")
+    s.add_argument("--phone-host", default="0.0.0.0")
+    s.add_argument("--phone-port", type=int, default=8000)
+    s.add_argument("--no-skill-model", action="store_true",
+                   help="dictionary only: do not ask the local Ollama model about unrecognised skills")
     return p
 
 
@@ -561,10 +569,15 @@ def run(argv: Optional[List[str]] = None) -> int:
                       f"{e['entity_id']} {json.dumps(e['payload'], ensure_ascii=False)}")
         elif args.cmd == "seed-demo":
             seed_demo(c, args.fixture)
+        elif args.cmd == "acp":
+            from .acp import serve_stdio
+            c.conn.close()
+            serve_stdio(args.db, args.actor)
         elif args.cmd == "serve":
             from .web import serve
             c.conn.close()
-            serve(args.db, args.host, args.port)
+            serve(args.db, args.host, args.port, args.phone_api, args.phone_host, args.phone_port,
+                  not args.no_skill_model)
         return 0
     except ExcludedTaskError as e:
         print(f"REFUSED: {e}", file=sys.stderr)
