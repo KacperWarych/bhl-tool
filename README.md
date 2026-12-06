@@ -23,6 +23,28 @@ Implemented so far (tickets in `.scratch/volunteer-coordinator/issues/`):
 - 15: tabletop simulation (synthetic city, model off and on a battery budget), metrics, worked examples 1–6 as tests, scale report and staff-adopted check intervals
 - 16: Lilit phone sign-ups and QR check-in, Ollama as the default local model, ACP agent for JetBrains AI Chat
 
+## Szybki start: pokaz dla sprawdzających (1 polecenie)
+
+Potrzebny tylko Python 3.9+ (bez instalowania pakietów, bez internetu, bez konta w chmurze):
+
+```bash
+git clone https://github.com/KacperWarych/bhl-tool.git && cd bhl-tool
+python3 start.py
+```
+
+Skrypt tworzy bazę pokazową `data/pokaz.sqlite` z fikcyjnymi danymi (4 wolontariuszy, 5 zadań,
+5 osób w rejestrze potrzeb, w tym jedna bez wizyty od ponad 24 h, oraz jeden zapis z apki Lilit),
+uruchamia panel na `http://127.0.0.1:8765/` i otwiera przeglądarkę. Panel słucha tylko na tym
+komputerze. Strona główna to **Pulpit koordynatora**: pilne sprawy, kolejka zadań z uzasadnieniem,
+rejestr potrzeb z punktacją, zapisy z Lilit i stan lokalnego modelu.
+
+- `python3 start.py --zostaw`: nie twórz bazy od nowa (kontynuuj pokaz).
+- `python3 start.py --telefony`: przyjmuj też zapisy z apki Lilit (port 8000 w sieci punktu).
+- Lokalny model jest opcjonalny. Bez niego kolejkę układają reguły. Z modelem:
+  `ollama pull qwen3.5:4b`, potem `BHL_LLM=on python3 start.py`.
+- Agent dla JetBrains AI Chat (ACP po stdio): sekcja „ACP agent (JetBrains AI Chat)” niżej.
+- Na Windowsie: `py start.py`.
+
 ## Requirements
 
 - Python 3.9 or newer, standard library only. You don't need to install packages, have network access or create a cloud account.

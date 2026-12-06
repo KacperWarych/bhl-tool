@@ -22,6 +22,7 @@ from .safety import ExcludedTaskError
 from .pairs import needs_pair
 from .needs import CATEGORIES, HEALTH_LEVELS, VISIT_RESULTS
 from .service import Coordinator, CoordinatorError
+from .pulpit import SCREEN_STYLE, dashboard_page
 
 STYLE = """body{font-family:system-ui,sans-serif;max-width:1000px;margin:1em auto;padding:0 1em}
 table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:4px;text-align:left;vertical-align:top}
@@ -34,6 +35,8 @@ body{max-width:none;margin:0;padding:0;font:11pt/1.35 Georgia,'Times New Roman',
 td,th{border:1px solid #000}th{font-weight:bold;border-bottom:2px solid #000}
 .err{border:2px solid #000;font-weight:bold}.ok,.box{border:1px solid #000}a{text-decoration:none}
 tr,.box{page-break-inside:avoid}h1,h2{page-break-after:avoid}.write{height:2.2em}}"""
+# Lilit colours on screen only (coordinator/pulpit.py); print rules below stay untouched.
+STYLE = STYLE.replace('@media print', SCREEN_STYLE + '\n@media print', 1)
 # Ticket 14: every page prints in black and white. Nothing relies on colour alone:
 # alerts carry a heavy border and bold text, and write-in cells stay empty and tall.
 
@@ -54,9 +57,9 @@ def page(title: str, body: str, c: Coordinator = None, error: str = "") -> str:
                          f"{_e(a['task_id'])} — {_e(a['recipient'])}. "
                          "Staff must relay by radio or phone.</p>" for a in alerts)
     err = f'<p class="err" role="alert">{_e(error)}</p>' if error else ""
-    return (f"<!doctype html><html><head><meta charset='utf-8'><title>{_e(title)}</title>"
-            f"<style>{STYLE}</style></head><body><nav><strong>BHL coordinator</strong> {point} | "
-            "<a href='/tasks'>Tasks</a><a href='/queue'>Queue</a><a href='/volunteers'>Volunteers</a><a href='/lilit'>Lilit check-in</a><a href='/audit'>Audit log</a><a href='/needs'>Needs registry</a><a href='/fuel'>Fuel ledger</a><a href='/procedures'>Procedures</a><a href='/agent'>Coordinator chat</a><a href='/voice'>Voice and announcements</a><a href='/sync'>Point sync</a><a href='/paper'>Paper fallback</a>"
+    return (f"<!doctype html><html lang='pl'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>{_e(title)}</title>"
+            f"<style>{STYLE}</style></head><body><nav><strong>Lilit · koordynator</strong> {point} "
+            "<a href='/'>Pulpit</a><a href='/tasks'>Zadania</a><a href='/queue'>Kolejka</a><a href='/volunteers'>Wolontariusze</a><a href='/lilit'>Check-in Lilit</a><a href='/needs'>Rejestr potrzeb</a><a href='/agent'>Agent</a><a href='/procedures'>Procedury</a><a href='/fuel'>Paliwo</a><a href='/voice'>Głos i komunikaty</a><a href='/sync'>Synchronizacja</a><a href='/paper'>Wydruki</a><a href='/audit'>Dziennik</a>"
             f"</nav><h1>{_e(title)}</h1>{err}{alert_html}{body}</body></html>")
 
 
@@ -826,7 +829,9 @@ def route(c: Coordinator, method: str, path: str, form, staff: str) -> Response:
                 return Response(volunteers_page(c, staff, form=dict(draft['fields'],
                                 voice_intake_id=[draft['id']])))
             if not parts:
-                return redirect("/sync" if c.is_hq else "/tasks")
+                if c.is_hq:
+                    return redirect("/sync")
+                return Response(dashboard_page(c, staff, page))
             if parts == ['agent']:
                 return Response(agent_page(c, staff))
             if parts == ['procedures']:
