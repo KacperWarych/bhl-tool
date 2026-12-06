@@ -28,6 +28,8 @@ class CoordinatorAgent:
             'escalation_queue': self.escalation_queue,
             'procedures_search': lambda question: self.c.search_procedures(self.actor, question),
             'capacity': self.capacity,
+            'volunteers': self.volunteers,
+            'needs_register': self.needs_register,
         }
         try:
             if tool not in handlers:
@@ -78,6 +80,23 @@ class CoordinatorAgent:
         self.c.check_overdue()
         return {'overdue': self.c.active_alerts(), 'emergencies': self.c.escalations(),
                 'delivery': 'Local relay only; staff contact recipients by radio or phone.'}
+
+    def volunteers(self):
+        """Read-only roster without contact details."""
+        return {'volunteers': [{'id': v.id, 'name': v.name, 'skills': v.skills, 'availability': v.availability,
+                                'vetting': v.vetting, 'languages': v.languages,
+                                'cold_tolerance_hours': v.cold_tolerance_hours,
+                                'can_carry_20kg': v.can_carry_20kg, 'can_climb_10_floors': v.can_climb_10_floors,
+                                'home_street': v.home_street} for v in self.c.list_volunteers()],
+                'note': 'skills map to true when verified by a document; contact details are not shown here.'}
+
+    def needs_register(self):
+        """People who need help, most urgent first (read-only)."""
+        self.c.check_needs()
+        keep = ('id', 'name', 'address', 'category', 'health', 'age', 'floor', 'living_alone',
+                'priority', 'status', 'last_checked_at')
+        return {'needs': [{k: n.get(k) for k in keep} for n in self.c.list_needs()][:50],
+                'limit': 'Local register only; a missing person is not evidence that nobody needs help.'}
 
     def capacity(self):
         needs = self.c.list_needs()
