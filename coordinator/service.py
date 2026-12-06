@@ -21,6 +21,7 @@ from .voice import VoiceOperations
 from .procedures import ProcedureOperations
 from .local_llm import LocalRanker, ModelUnavailable, validate_output
 from .fuel import FuelOperations, millilitres
+from .lilit import LilitOperations
 from .needs import NeedsOperations, emergency_reason
 from .priority import PriorityOperations, priority
 from .pairs import PairOperations, after_dark, needs_pair
@@ -81,7 +82,7 @@ def _required_bool(value, field: str) -> bool:
     raise CoordinatorError(f"{field} is required (yes or no)")
 
 
-class Coordinator(CheckPolicyOperations, PaperOperations, SyncOperations, VoiceOperations, ProcedureOperations, FuelOperations, NeedsOperations, PriorityOperations, PairOperations):
+class Coordinator(LilitOperations, CheckPolicyOperations, PaperOperations, SyncOperations, VoiceOperations, ProcedureOperations, FuelOperations, NeedsOperations, PriorityOperations, PairOperations):
     def __init__(self, conn: sqlite3.Connection, clock: Callable[[], datetime] = datetime.now):
         if not db.is_initialized(conn):
             raise CoordinatorError("database is not initialised; run the init command first")
@@ -187,7 +188,8 @@ class Coordinator(CheckPolicyOperations, PaperOperations, SyncOperations, VoiceO
         languages = [l.strip() for l in languages if l.strip()]
         experience = [e.strip() for e in experience if e.strip()]
 
-        with self.conn:
+        # Joins an open transaction (ticket 16: completing a Lilit sign-up links it atomically).
+        with nullcontext() if self.conn.in_transaction else self.conn:
             # Serialize replay checks with the registration write, including other laptops' requests.
             if voice_intake_id:
                 self.conn.execute("UPDATE meta SET value=value WHERE key='point_id'")
