@@ -25,7 +25,15 @@ Implemented so far (tickets in `.scratch/volunteer-coordinator/issues/`):
 
 ## Szybki start: pokaz dla sprawdzających (1 polecenie)
 
-Potrzebny tylko Python 3.9+ (bez instalowania pakietów, bez internetu, bez konta w chmurze):
+**Najprościej, dwuklikiem:**
+- **Mac:** `Uruchom pulpit (Mac).command`. Jeśli macOS zablokuje plik: prawy przycisk → Otwórz → Otwórz.
+- **Windows:** `Uruchom pulpit (Windows).bat`.
+
+Skrypt sam szuka Pythona 3.9+. Jeśli go nie ma, mówi, skąd go pobrać (python.org, około 45 MB, bez Xcode),
+i otwiera statyczny podgląd pulpitu (`praca Bartek L/pulpit_podglad.html`). Okno terminala musi zostać
+otwarte, dopóki korzystasz z panelu.
+
+**Z terminala:** potrzebny tylko Python 3.9+ (bez instalowania pakietów, bez internetu, bez konta w chmurze):
 
 ```bash
 git clone https://github.com/KacperWarych/bhl-tool.git && cd bhl-tool
@@ -44,6 +52,7 @@ rejestr potrzeb z punktacją, zapisy z Lilit i stan lokalnego modelu.
   `ollama pull qwen3.5:4b`, potem `BHL_LLM=on python3 start.py`.
 - Agent dla JetBrains AI Chat (ACP po stdio): sekcja „ACP agent (JetBrains AI Chat)” niżej.
 - Na Windowsie: `py start.py`.
+- Port 8765 zajęty (np. poprzedni pokaz dalej działa)? Skrypt sam weźmie następny wolny i poda adres.
 
 ## Zbiory danych
 

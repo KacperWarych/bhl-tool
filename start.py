@@ -17,7 +17,10 @@ from __future__ import annotations
 
 import argparse
 import os
+import socket
+import sqlite3
 import sys
+import traceback
 import threading
 import webbrowser
 from datetime import datetime, timedelta
@@ -57,14 +60,39 @@ ZGLOSZENIE_LILIT = {
 }
 
 
+def sprawdz_sqlite() -> None:
+    try:
+        sqlite3.connect(":memory:").execute("SELECT json_extract('{\"a\":1}', '$.a')").fetchone()
+    except sqlite3.OperationalError:
+        sys.exit(f"Ten Python ma za stary SQLite ({sqlite3.sqlite_version}, brak funkcji JSON). "
+                 "Zainstaluj Pythona 3.9+ z python.org i uruchom ponownie.")
+
+
+def wolny_port(od: int) -> int:
+    """Pierwszy wolny port od `od` (np. gdy poprzedni pokaz dalej działa w innym oknie)."""
+    for port in range(od, od + 30):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            try:
+                s.bind(("127.0.0.1", port))
+                return port
+            except OSError:
+                continue
+    sys.exit(f"Porty {od}–{od + 29} są zajęte. Zamknij inne okna z pokazem i spróbuj ponownie.")
+
+
 def przygotuj_baze(zostaw: bool) -> None:
+    global BAZA
     os.makedirs(os.path.dirname(BAZA), exist_ok=True)
     if os.path.exists(BAZA) and zostaw:
         print(f"Zostawiam istniejącą bazę: {BAZA}")
         return
-    for koncowka in ("", "-wal", "-shm", "-journal"):
-        if os.path.exists(BAZA + koncowka):
-            os.remove(BAZA + koncowka)
+    try:
+        for koncowka in ("", "-wal", "-shm", "-journal"):
+            if os.path.exists(BAZA + koncowka):
+                os.remove(BAZA + koncowka)
+    except OSError:
+        # Windows nie usunie pliku, którego używa poprzedni, wciąż otwarty pokaz.
+        BAZA = BAZA.replace(".sqlite", f"-{datetime.now():%H%M%S}.sqlite")
     init_point(BAZA, "PA", "Punkt pomocy Brzozowa (pokaz)")
     c = Coordinator.open(BAZA)
     try:
@@ -93,18 +121,20 @@ def main() -> int:
     p.add_argument("--bez-przegladarki", action="store_true")
     a = p.parse_args()
 
+    sprawdz_sqlite()
     przygotuj_baze(a.zostaw)
-    adres = f"http://127.0.0.1:{a.port}/"
+    port = wolny_port(a.port)
+    adres = f"http://127.0.0.1:{port}/"
     model = os.environ.get("BHL_LLM", "off").lower() == "on"
     print()
     print(f"  Panel koordynatora: {adres}")
     print(f"  Model językowy: {stan_modelu()['opis'] if model else 'wyłączony, działają reguły (BHL_LLM=on włącza)'}")
-    print("  Zatrzymanie: Ctrl+C")
+    print("  Nie zamykaj tego okna, dopóki korzystasz z panelu. Zatrzymanie: Ctrl+C")
     print()
     if not a.bez_przegladarki:
-        threading.Timer(1.0, lambda: webbrowser.open(adres)).start()
+        threading.Timer(1.5, lambda: webbrowser.open(adres)).start()
     try:
-        serve(BAZA, "127.0.0.1", a.port, phone_api=a.telefony, skill_model=model)
+        serve(BAZA, "127.0.0.1", port, phone_api=a.telefony, skill_model=model)
     except CoordinatorError as e:
         print(f"Błąd: {e}")
         return 1
@@ -114,4 +144,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception:
+        traceback.print_exc()
+        print("\nCoś poszło nie tak (szczegóły wyżej). Zrób zrzut tego okna i wyślij zespołowi.")
+        sys.exit(1)
