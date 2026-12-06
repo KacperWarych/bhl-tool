@@ -7,7 +7,8 @@ dla JetBrains AI Chat. Do tego apka Lilit na iPhone’a do zapisu wolontariuszy 
 
 ## 1. Najszybciej: wersja w przeglądarce (bez instalacji)
 
-**Pobierz i otwórz plik [`Lilit-dashboard.html`](Lilit-dashboard.html)** (na GitHubie: przycisk
+**Online: https://kacperwarych.github.io/bhl-tool/** (GitHub Pages), albo **pobierz i otwórz plik
+[`Lilit-dashboard.html`](Lilit-dashboard.html)** (na GitHubie: przycisk
 „Download raw file”, potem dwuklik). Otwiera się w każdej przeglądarce na Windowsie, Macu i Linuksie,
 bez Pythona, serwera i internetu.
 

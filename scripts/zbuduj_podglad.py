@@ -112,6 +112,9 @@ document.querySelectorAll('[data-brak]').forEach(function(a){a.style.opacity='.5
     with open(wyjscie, "w", encoding="utf-8") as f:
         f.write(strona)
     print(f"Zapisano {wyjscie}: {len(strony)} ekranów, {len(strona) // 1024} KB")
+    if len(sys.argv) <= 1:  # ta sama strona dla GitHub Pages (index.html w katalogu głównym)
+        with open(os.path.join(KATALOG, "index.html"), "w", encoding="utf-8") as f:
+            f.write(strona)
     return 0
 
 
