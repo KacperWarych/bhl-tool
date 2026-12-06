@@ -975,13 +975,20 @@ def _form_error(c, parts, form, staff, message, status) -> Response:
     return Response(page("Error", "", c, message), status)
 
 
-def serve(db_path: str, host: str = "127.0.0.1", port: int = 8765) -> None:
+def serve(db_path: str, host: str = "127.0.0.1", port: int = 8765, phone_api: bool = False,
+          phone_host: str = "0.0.0.0", phone_port: int = 8000, skill_model: bool = True) -> None:
     from wsgiref.simple_server import make_server
     Coordinator(db.connect(db_path)).conn.close()  # fail fast if not initialised
     try:
         httpd = make_server(host, port, make_app(db_path))
     except OSError as e:
         raise CoordinatorError(f"cannot listen on {host}:{port}: {e}")
+    phone = None
+    if phone_api:  # ticket 16: separate listener, sign-ups and catalog only
+        from .phone_api import start_phone_server
+        phone = start_phone_server(db_path, phone_host, phone_port, skill_model)
+        print(f"Lilit phone API on http://{phone_host}:{phone_port}/ (sign-ups only"
+              f"{', skill model on' if skill_model else ''})")
     with httpd:
         print(f"BHL coordinator on http://{host}:{port}/ (offline, Ctrl+C to stop)")
         httpd.timeout = 1
@@ -994,3 +1001,5 @@ def serve(db_path: str, host: str = "127.0.0.1", port: int = 8765) -> None:
                 httpd.handle_request()
         finally:
             monitor.conn.close()
+            if phone:
+                phone.shutdown()

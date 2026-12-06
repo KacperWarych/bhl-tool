@@ -152,6 +152,33 @@ class LilitOperations:
                 "umiejetnosci": [{"id": s["id"], "metoda": s["method"]} for s in profile["skills"]],
                 "nierozpoznane": profile["unrecognised"]}
 
+    def refine_lilit_signup(self, lilit_id: str, typed: str, cv: str, reader) -> list:
+        """Background model pass (phone API): add skills the model found in the
+        unrecognised phrases or CV. They are stored as suggestions (method llm/llm_cv)
+        and only for a sign-up that is still incomplete. Returns the added ids."""
+        intake = self.lilit_intake(lilit_id)
+        if intake["complete"]:
+            return []
+        found = normalise_profile(self.lilit_catalog(), typed or "", cv or None, reader)
+        with self.conn:
+            row = self.conn.execute("SELECT profile, volunteer_id FROM lilit_intakes WHERE lilit_id=?",
+                                    (lilit_id,)).fetchone()
+            if row["volunteer_id"]:
+                return []
+            profile = json.loads(row["profile"])
+            have = {s["id"] for s in profile["skills"]}
+            added = [{"id": s["id"], "method": s["metoda"], "source": s["zrodlo"][:MAX_TEXT]}
+                     for s in found["umiejetnosci"] if is_suggestion(s["metoda"]) and s["id"] not in have]
+            if not added and profile["unrecognised"] == found["nierozpoznane"][:MAX_LIST]:
+                return []
+            profile["skills"] = (profile["skills"] + added)[:MAX_LIST]
+            profile["unrecognised"] = [p[:MAX_TEXT] for p in found["nierozpoznane"]][:MAX_LIST]
+            self.conn.execute("UPDATE lilit_intakes SET profile=?, updated_at=? WHERE lilit_id=?",
+                              (json.dumps(profile, ensure_ascii=False), self._now(), lilit_id))
+            self._event(APP_ACTOR, "lilit.model_suggested", "lilit_intake", lilit_id,
+                        {"suggested": [s["id"] for s in added], "model": getattr(reader, "model", "")})
+        return [s["id"] for s in added]
+
     def scan_lilit_card(self, actor: str, qr_text: str) -> dict:
         """Staff scanned a Lilit card. Returns the intake, creating it from the
         card when the phone's sign-up never arrived."""
