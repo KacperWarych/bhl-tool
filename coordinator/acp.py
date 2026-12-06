@@ -153,21 +153,52 @@ class AcpAgent:
         from .agent import ask
         from .safety import ExcludedTaskError
         from .service import CoordinatorError
-        try:
-            result = ask(self.c, self.actor, question)
-        except (CoordinatorError, ExcludedTaskError) as e:
-            self.say(session_id, f"Refused: {e}")
-            return
-        for i, call in enumerate(result.get("tool_calls", [])):
+        from . import llm_agent
+        from .ollama import OllamaUnavailable
+        prefix = uuid.uuid4().hex[:8]
+        shown = []
+
+        def show(call):
             if session_id in self.cancelled:
                 raise Cancelled()
-            call_id = f"{result['request_id']}-{i}"
+            call_id = f"{prefix}-{len(shown)}"
+            shown.append(call)
             ok = call["status"] == "ok"
             self.update(session_id, {
                 "sessionUpdate": "tool_call", "toolCallId": call_id, "title": _title(call),
                 "kind": "search" if call["tool"] == "procedures_search" else "read",
                 "status": "completed" if ok else "failed", "rawInput": call["arguments"],
                 "content": [{"type": "content", "content": {"type": "text", "text": _summary(call)}}]})
+
+        try:
+            if llm_agent.enabled():
+                self.update(session_id, {"sessionUpdate": "agent_thought_chunk", "content": {
+                    "type": "text", "text": f"Local model {llm_agent.model_name()} (Ollama, offline) is choosing tools…\n"}})
+                try:
+                    result = llm_agent.ask_llm(self.c, self.actor, question, on_tool=show)
+                    g = result["grounding"]
+                    note = (f"All {len(g['checked'])} IDs in the answer appear in the tool results."
+                            if g["ok"] else "NOT in any tool result, do not trust: " + ", ".join(g["unverified"]))
+                    self.update(session_id, {
+                        "sessionUpdate": "tool_call", "toolCallId": f"{prefix}-grounding", "title": "grounding_check",
+                        "kind": "think", "status": "completed" if g["ok"] else "failed", "rawInput": {},
+                        "content": [_text(note)]})
+                    if not g["ok"]:
+                        result["answer"] = ("⚠ Unverified IDs (not returned by any tool): " + ", ".join(g["unverified"])
+                                            + "\n\n" + result["answer"])
+                    self.say(session_id, result["answer"] + _readable(shown) + llm_agent.sources(shown) +
+                             f"\n\n— {result['model']} via Ollama on this laptop; {len(shown)} tool call(s) in the audit log.")
+                    return
+                except OllamaUnavailable as e:
+                    print(f"[acp] local model unavailable: {e}", file=sys.stderr)
+                    self.update(session_id, {"sessionUpdate": "agent_thought_chunk", "content": {
+                        "type": "text", "text": "Local model unavailable; using the rule-based router.\n"}})
+            result = ask(self.c, self.actor, question)
+        except (CoordinatorError, ExcludedTaskError) as e:
+            self.say(session_id, f"Refused: {e}")
+            return
+        for call in result.get("tool_calls", []):
+            show(call)
         self.say(session_id, result["answer"] + _readable(result.get("tool_calls", [])))
 
     def accept(self, session_id: str, tid: str, vid: str) -> None:

@@ -1212,8 +1212,22 @@ agent and the dashboard work on the same database; start the dashboard with
 }
 ```
 
-Questions run the allowlisted chat tools of ticket 11 and appear as tool
-calls. The only write is `accept <task id> <volunteer id>`: the IDE asks the
+With `BHL_LLM=on` (the example config) the **local model chooses the tools**
+(`coordinator/llm_agent.py`, Ollama tool calling, `qwen3.5:4b`, about 3–10 s per
+question on a laptop). It can call nine read-only tools: `task_status`,
+`eligibility`, `propose_candidates`, `volunteers`, `needs_register`,
+`escalation_queue`, `fuel_ledger`, `capacity`, `procedures_search`. Each call
+shows up live in the IDE and is written to the audit log. Against hallucinations:
+only the closed tool list runs, unknown arguments are dropped, a
+`grounding_check` flags any task/volunteer ID in the answer that no tool returned,
+and the **Sources** footer (procedure file § section, database tool) is built by
+the code from the tool results, not written by the model. If Ollama is not
+running, the rule-based router of ticket 11 answers instead. Try:
+"Kto jest najbardziej pilny w rejestrze potrzeb i kto może do niego pójść?",
+"Ile godzin można pracować na zimnie?", "Czy ktoś się spóźnia z powrotem?".
+
+Without the model, questions run the allowlisted chat tools of ticket 11 and
+appear as tool calls. The only write is `accept <task id> <volunteer id>`: the IDE asks the
 person to allow it each time (`session/request_permission`), and it is
 recorded under the `--as` name. Anything but an explicit "allow" assigns
 nobody.
