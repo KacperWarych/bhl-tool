@@ -1,0 +1,13 @@
+{
+  "agent_servers": {
+    "BHL coordinator": {
+      "command": "/usr/bin/python3",
+      "args": ["-m", "coordinator", "--db", "/ABSOLUTE/PATH/bhl-tool/data/pokaz.sqlite", "acp", "--as", "ewa"],
+      "env": {
+        "PYTHONPATH": "/ABSOLUTE/PATH/bhl-tool",
+        "BHL_LLM": "on",
+        "BHL_OLLAMA_MODEL": "qwen3.5:4b"
+      }
+    }
+  }
+}
