@@ -1,0 +1,93 @@
+<!DOCTYPE html><html lang='pl'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Pulpit koordynatora (podgląd)</title><style>body{font-family:system-ui,sans-serif;max-width:1000px;margin:1em auto;padding:0 1em}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:4px;text-align:left;vertical-align:top}
+.err{background:#fdd;border:2px solid #a00;padding:.5em}.ok{background:#dfd;padding:.5em}
+fieldset{margin:.5em 0}label{display:inline-block;margin:2px 8px 2px 0}nav a{margin-right:1em}
+.write{min-width:6em;height:1.6em}.box{border:1px solid #999;padding:.5em;margin:.5em 0}
+@media screen{
+:root{--tlo:#0A0A0A;--panel:#0C0A09;--karta:#14100D;--braz:#3C2B20;--pomarancz:#EB670F;--pomarancz-jasny:#FF9D6B;
+--zielony:#22C55E;--czerwony:#F0614D;--krem:#FFF8F3;--cieply:#FFE8D9;--tekst:#A3948B;--wyciszony:#8A7D74;
+--linia:rgba(255,240,230,.09);--linia-mocna:rgba(255,240,230,.16)}
+html{background:#0A0A0A}
+body{max-width:1240px;margin:0 auto;padding:0 28px 64px;color:var(--cieply);
+background:radial-gradient(900px 420px at 50% -120px,rgba(235,103,15,.28),rgba(235,103,15,.06) 55%,transparent 75%) no-repeat,#0A0A0A;
+font:15px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Inter,system-ui,sans-serif;min-height:100vh}
+a{color:var(--pomarancz-jasny)}a:hover{color:var(--krem)}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:18px 0 16px;border-bottom:1px solid var(--linia);margin-bottom:28px}
+nav strong{color:var(--krem);font-weight:600;margin-right:14px;letter-spacing:-.2px}
+nav a{margin:0;padding:6px 12px;border-radius:999px;color:var(--tekst);text-decoration:none;font-size:13px;border:1px solid transparent}
+nav a:hover{color:var(--cieply);background:var(--panel);border-color:var(--linia-mocna)}
+nav a.tu{color:var(--cieply);background:var(--braz);border-color:rgba(255,157,107,.45)}
+h1{font-weight:300;font-size:40px;letter-spacing:-1px;line-height:1.1;margin:8px 0 18px;color:var(--krem)}
+h2{font-weight:400;font-size:22px;letter-spacing:-.3px;color:var(--krem);margin:28px 0 12px}
+h3{font-weight:500;color:var(--krem)}
+p{color:var(--cieply)}
+table{border-collapse:separate;border-spacing:0;width:100%;background:var(--karta);border:1px solid var(--linia);border-radius:14px;overflow:hidden}
+td,th{border:0;border-bottom:1px solid var(--linia);padding:10px 12px;color:var(--cieply)}
+th{color:var(--pomarancz-jasny);font-weight:500;font-size:12px;letter-spacing:.6px;text-transform:uppercase;background:var(--panel)}
+tr:last-child td{border-bottom:0}
+input,select,textarea{background:var(--panel);color:var(--krem);border:1px solid var(--linia-mocna);border-radius:10px;padding:7px 10px;font:inherit}
+input:focus,select:focus,textarea:focus{outline:2px solid rgba(235,103,15,.6);outline-offset:1px}
+input[type=checkbox],input[type=radio]{accent-color:var(--pomarancz)}
+button,input[type=submit]{background:linear-gradient(#6B3214,#3C2016);color:var(--krem);border:1px solid rgba(255,157,107,.6);
+border-radius:999px;padding:8px 18px;font:inherit;font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(235,103,15,.25)}
+button:hover,input[type=submit]:hover{border-color:var(--pomarancz-jasny)}
+fieldset,.box{background:var(--karta);border:1px solid var(--linia);border-radius:14px;padding:14px 16px}
+legend{color:var(--pomarancz-jasny);padding:0 6px}
+.err{background:#2A0F0B;border:1px solid #7A2C22;color:#FFD9D2;border-radius:12px;padding:10px 14px}
+.ok{background:#0F2A18;border:1px solid #1D6B3A;color:#D6FBE3;border-radius:12px;padding:10px 14px}
+.pulpit-naglowek{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap}
+.chip{display:inline-block;font:500 12px/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:1px;color:var(--pomarancz-jasny);
+background:var(--braz);border:1px solid rgba(255,157,107,.25);border-radius:999px;padding:7px 12px}
+.chip.zielony{color:var(--zielony);background:#0F2A18;border-color:rgba(34,197,94,.3)}
+.chip.czerwony{color:var(--czerwony);background:#2A0F0B;border-color:rgba(240,97,77,.35)}
+.podtytul{color:var(--tekst);margin:0}
+.kafle{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:24px 0 8px}
+.kafel{display:block;text-decoration:none;background:linear-gradient(135deg,#14100D 45%,#2A160A);border:1px solid var(--linia);border-radius:16px;padding:16px 18px}
+.kafel:hover{border-color:rgba(255,157,107,.45)}
+.kafel .liczba{display:block;font-weight:300;font-size:38px;letter-spacing:-1px;line-height:1.1;color:var(--pomarancz-jasny)}
+.kafel .opis{display:block;color:var(--cieply);font-size:14px}
+.kafel .male{display:block;color:var(--wyciszony);font-size:12px;margin-top:2px}
+.siatka{display:grid;grid-template-columns:1.25fr 1fr;gap:20px}
+@media (max-width:900px){.siatka{grid-template-columns:1fr}}
+.karta{background:linear-gradient(135deg,#14100D 45%,#2A160A);border:1px solid var(--linia);border-radius:16px;padding:18px 20px;margin-bottom:20px}
+.karta h2{margin:0 0 12px}
+.karta table{background:transparent;border:0;border-radius:0}
+.karta th{background:transparent}
+.etykieta{font:500 11px/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:1.4px;color:var(--pomarancz-jasny);text-transform:uppercase}
+.pilne{background:#2A0F0B;border:1px solid #7A2C22;border-radius:16px;padding:14px 18px;margin:20px 0}
+.pilne h2{color:#FFD9D2;margin:0 0 8px;font-size:18px}
+.pilne li{color:#FFD9D2}
+.cicho{color:var(--wyciszony)}
+.punkty{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--krem);font-weight:600}
+.skroty{display:flex;flex-wrap:wrap;gap:8px}
+.skroty a{display:inline-block;padding:9px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--linia-mocna);color:var(--cieply);text-decoration:none}
+.skroty a:hover{border-color:rgba(255,157,107,.6)}
+}
+@media print{nav,form,button,.noprint{display:none!important}
+*{color:#000!important;background:#fff!important;box-shadow:none!important}
+body{max-width:none;margin:0;padding:0;font:11pt/1.35 Georgia,'Times New Roman',serif}
+td,th{border:1px solid #000}th{font-weight:bold;border-bottom:2px solid #000}
+.err{border:2px solid #000;font-weight:bold}.ok,.box{border:1px solid #000}a{text-decoration:none}
+tr,.box{page-break-inside:avoid}h1,h2{page-break-after:avoid}.write{height:2.2em}}</style></head><body><p style='margin:0 0 18px;padding:10px 16px;border-radius:12px;background:#1F140C;border:1px solid rgba(255,157,107,.3);color:#FFE8D9;font-size:14px'>Podgląd statyczny: zrzut pulpitu z <code>python3 start.py</code>, dane fikcyjne. Linki są tu nieaktywne. Działający panel uruchamia się na laptopie koordynatora: <code>python3 start.py</code>, potem http://127.0.0.1:8765/ w przeglądarce na tym samym komputerze.</p><nav><strong>Lilit · koordynator</strong> Punkt pomocy Brzozowa (pokaz) (PA) <a >Pulpit</a><a >Zadania</a><a >Kolejka</a><a >Wolontariusze</a><a >Check-in Lilit</a><a >Rejestr potrzeb</a><a >Agent</a><a >Procedury</a><a >Paliwo</a><a >Głos i komunikaty</a><a >Synchronizacja</a><a >Wydruki</a><a >Dziennik</a></nav><h1>Pulpit koordynatora</h1>
+<div class='pulpit-naglowek'>
+  <div><span class='chip'>PUNKT POMOCY · BEZ INTERNETU</span>
+  <p class='podtytul' style='margin-top:10px'>Punkt pomocy Brzozowa (pokaz) · 06.12.2026, 09:23</p></div>
+  <div class='skroty'><a >Check-in z karty QR</a><a >Zapytaj agenta</a>
+  <a >Procedury</a><a >Wydruki na brak prądu</a></div>
+</div>
+<section class='pilne' role='alert'><h2>Do przekazania służbom: 1</h2><ul><li><b>Pani Halina (fikcyjna)</b>, Brzozowa 7/C, m. 41: bez wizyty od ponad 24 h</li></ul><p class='cicho'>Przekaż przez radio albo telefon, potem potwierdź w <a >kolejce</a>. Aplikacja sama nic nie wysyła.</p></section>
+<div class='kafle'><a class='kafel' ><span class='liczba'>5</span><span class='opis'>zadań czeka</span><span class='male'>otwarte i z propozycją</span></a><a class='kafel' ><span class='liczba'>0</span><span class='opis'>propozycji do zgody</span><span class='male'>zatwierdza człowiek</span></a><a class='kafel' ><span class='liczba'>0</span><span class='opis'>w terenie</span><span class='male'>wolontariusze poza punktem</span></a><a class='kafel' ><span class='liczba'>4</span><span class='opis'>wolontariuszy</span><span class='male'>w rejestrze punktu</span></a><a class='kafel' ><span class='liczba'>1</span><span class='opis'>zapisów z Lilit</span><span class='male'>do dokończenia przy check-inie</span></a><a class='kafel' ><span class='liczba'>5</span><span class='opis'>osób w rejestrze</span><span class='male'>potrzebujących pomocy</span></a></div>
+<div class='siatka'>
+  <div>
+    <section class='karta'><span class='etykieta'>Kolejka</span><h2>Co zrobić najpierw</h2><table><tr><th>Zadanie</th><th>Co i dlaczego teraz</th><th>Stan</th><th>Czeka</th></tr><tr><td class='punkty'><a >PA-T0001</a></td><td>Check on oxygen and ventilator patients<br><span class='cicho'>waga: K, krytyczna</span></td><td>czeka</td><td class='punkty'>0 min</td></tr><tr><td class='punkty'><a >PA-T0002</a></td><td>Carry water to upper floors<br><span class='cicho'>waga: K, krytyczna</span></td><td>czeka</td><td class='punkty'>0 min</td></tr><tr><td class='punkty'><a >PA-T0003</a></td><td>Take help requests at points (substitute for 112)<br><span class='cicho'>waga: K, krytyczna</span></td><td>czeka</td><td class='punkty'>0 min</td></tr><tr><td class='punkty'><a >PA-T0004</a></td><td>Transport to dialysis or hospital<br><span class='cicho'>waga: K, krytyczna</span></td><td>czeka</td><td class='punkty'>0 min</td></tr><tr><td class='punkty'><a >PA-T0005</a></td><td>Pick up children; childcare for service workers&#x27; children<br><span class='cicho'>waga: S, średnia</span></td><td>czeka</td><td class='punkty'>0 min</td></tr></table></section>
+    <section class='karta'><span class='etykieta'>Rejestr potrzeb</span><h2>Kto potrzebuje pomocy najbardziej</h2><table><tr><th>Punkty</th><th>Kto</th><th>Potrzeba</th><th>Ostatnia wizyta</th></tr><tr><td class='punkty'>21</td><td>Pani Halina (fikcyjna)<br><span class='cicho'>Brzozowa 7/C, m. 41</span></td><td>sprawdzenie, czy wszystko w porządku<br><span class='cicho'>zależna od pomocy, 82 l., piętro 8, mieszka sam(a)</span></td><td>05.12 03:23</td></tr><tr><td class='punkty'>15</td><td>Pani Irena (fikcyjna)<br><span class='cicho'>Brzozowa 9, m. 18</span></td><td>opieka<br><span class='cicho'>zależna od pomocy, 69 l., piętro 6</span></td><td>05.12 23:23</td></tr><tr><td class='punkty'>13</td><td>Pan Stefan (fikcyjny)<br><span class='cicho'>Wrzosowa 14/B, m. 27</span></td><td>woda<br><span class='cicho'>bez szczególnych potrzeb, 74 l., piętro 9, mieszka sam(a)</span></td><td>06.12 07:23</td></tr><tr><td class='punkty'>12</td><td>Pan Józef (fikcyjny)<br><span class='cicho'>Wrzosowa 12/A, m. 3</span></td><td>ciepło<br><span class='cicho'>wrażliwa, 77 l., piętro 4, mieszka sam(a)</span></td><td>06.12 03:23</td></tr><tr><td class='punkty'>6</td><td>Rodzina Kowalskich, niemowlę (fikcyjna)<br><span class='cicho'>Lipowa 3, m. 12</span></td><td>jedzenie<br><span class='cicho'>wrażliwa, 31 l., piętro 2</span></td><td>06.12 06:23</td></tr></table><p class='cicho'>Punkty: zdrowie ×4, wiek 65–79 +1, 80+ +2, piętro +1 (do 10), mieszka sam +3. To kolejność logistyczna, nie ocena medyczna.</p></section>
+  </div>
+  <div>
+    <section class='karta'><span class='etykieta'>Lokalny model</span><h2>Stan modelu</h2><span class='chip '>SAME REGUŁY</span><p>Wyłączony. Kandydatów układają same reguły.</p><p class='cicho'>Włączenie: BHL_LLM=on i Ollama z modelem qwen3.5:4b na tym laptopie.</p></section>
+    <section class='karta'><span class='etykieta'>Apka Lilit</span><h2>Zapisy do dokończenia</h2><table><tr><th>Z apki Lilit</th><th>Umiejętności</th></tr><tr><td><a >Ola Wiśniewska (fikcyjna)</a><br><span class='cicho'>Mokotów</span></td><td>3 rozpoznanych, 1 do sprawdzenia</td></tr></table><p class='cicho'>Zapis to jeszcze nie wolontariusz: dane uzupełnia obsługa przy check-inie, a każda umiejętność czeka na sprawdzenie dokumentu.</p></section>
+    <section class='karta'><span class='etykieta'>Zasada</span><h2>Agent proponuje, człowiek decyduje</h2>
+    <p class='cicho'>Kod odrzuca osoby bez sprawdzonych kwalifikacji, zajęte, zmęczone albo bez pary po zmroku.
+    Z reszty reguły (i opcjonalnie model) układają kolejkę. Przydział zapisuje się dopiero po zgodzie
+    koordynatora, z jego imieniem w dzienniku.</p></section>
+  </div>
+</div></body></html>

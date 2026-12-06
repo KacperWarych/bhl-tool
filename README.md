@@ -45,6 +45,24 @@ rejestr potrzeb z punktacją, zapisy z Lilit i stan lokalnego modelu.
 - Agent dla JetBrains AI Chat (ACP po stdio): sekcja „ACP agent (JetBrains AI Chat)” niżej.
 - Na Windowsie: `py start.py`.
 
+## Zbiory danych
+
+Wszystko działa na danych zapisanych lokalnie w repozytorium. Nic nie jest pobierane w trakcie działania.
+
+| Dane | Skąd | Licencja | Gdzie |
+|---|---|---|---|
+| Katalog 35 zadań dla wolontariuszy i rejestr problemów (K/W/S/N) | *Scenariusz długotrwałego blackoutu w Polsce*, sekcje G, H, I (opis w `spec.md`) | materiał zadania | `coordinator/catalog.py`, `spec.md` |
+| Punkty schronienia (7501) | Komenda Główna PSP, „Punkty schronienia w Polsce”, dane.gov.pl/pl/dataset/28058, pobrane 5.12.2026 | CC BY 4.0 | `praca Bartek L/shared/mapa/schrony_warszawa.json` |
+| Szpitale w Warszawie (45) | OpenStreetMap (amenity=hospital), © współtwórcy OpenStreetMap, pobrane 5.12.2026 | ODbL 1.0 | `praca Bartek L/shared/mapa/szpitale_warszawa.json` |
+| Słownik umiejętności (26 pozycji, synonimy PL/EN/UA) | opracowanie własne zespołu | jak repozytorium | `praca Bartek L/shared/skills_catalog.json`, `coordinator/skills_catalog_pl.json` |
+| Procedury punktu (z cytowaniem fragmentów) | ćwiczeniowe, napisane na podstawie scenariusza | jak repozytorium | `fixtures/procedures/` |
+| Wolontariusze, zadania, osoby potrzebujące pomocy | **fikcyjne**, do pokazu i testów | jak repozytorium | `fixtures/demo_point.json`, `start.py` |
+| Benchmark modeli (25 fraz, 3 CV, 6 scenariuszy przydziału) | opracowanie własne, wyniki z 5.12.2026 | jak repozytorium | `praca Bartek L/benchmark/` |
+| Model językowy qwen3.5:4b | Ollama (Alibaba Qwen) | Apache 2.0 | pobierany raz: `ollama pull qwen3.5:4b` |
+
+Żadne prawdziwe dane osobowe nie są w repozytorium. Rejestr osób potrzebujących pomocy istnieje
+tylko w bazie SQLite na laptopie koordynatora (`data/`, poza gitem).
+
 ## Requirements
 
 - Python 3.9 or newer, standard library only. You don't need to install packages, have network access or create a cloud account.
