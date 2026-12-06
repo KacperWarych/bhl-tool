@@ -30,6 +30,7 @@ class CoordinatorAgent:
             'capacity': self.capacity,
             'volunteers': self.volunteers,
             'needs_register': self.needs_register,
+            'tasks_for_volunteer': self.tasks_for_volunteer,
         }
         try:
             if tool not in handlers:
@@ -89,6 +90,10 @@ class CoordinatorAgent:
                                 'can_carry_20kg': v.can_carry_20kg, 'can_climb_10_floors': v.can_climb_10_floors,
                                 'home_street': v.home_street} for v in self.c.list_volunteers()],
                 'note': 'skills map to true when verified by a document; contact details are not shown here.'}
+
+    def tasks_for_volunteer(self, volunteer_id):
+        from .planner import tasks_for_volunteer
+        return tasks_for_volunteer(self.c, volunteer_id)
 
     def needs_register(self):
         """People who need help, most urgent first (read-only)."""

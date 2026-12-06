@@ -109,6 +109,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument('--as', dest='actor', required=True)
     s = sub.add_parser('acp', help='Agent Client Protocol over stdio (JetBrains AI Chat); acceptances need permission')
     s.add_argument('--as', dest='actor', required=True, help='staff name recorded for every action')
+    s = sub.add_parser('plan-day', help='morning plan: rules filter, local model chooses; assigns nobody (approve in ACP: "plan dnia")')
+    s.add_argument('--as', dest='actor', required=True)
     s = sub.add_parser('voice-intake', help='prepare a Polish voice draft; confirm separately in the web form')
     s.add_argument('--as', dest='actor', required=True)
     source = s.add_mutually_exclusive_group(required=True)
@@ -569,6 +571,17 @@ def run(argv: Optional[List[str]] = None) -> int:
                       f"{e['entity_id']} {json.dumps(e['payload'], ensure_ascii=False)}")
         elif args.cmd == "seed-demo":
             seed_demo(c, args.fixture)
+        elif args.cmd == "plan-day":
+            from .planner import plan_day
+            r = plan_day(c, args.actor)
+            print(f"Plan for {r['tasks']} open task(s), made by {r['model'] or 'the rules'}; nobody assigned yet.")
+            for p in r["plan"]:
+                print(f"  {p['task_id']} -> {p['volunteer_id']}  [{p['source']}] {p['reason']}")
+            for u in r["unstaffed"]:
+                print(f"  {u['task_id']} {u['name']}: nobody free/eligible")
+            for n in r["notes"]:
+                print(f"  note: {n}")
+            print('Approve in the IDE: type "plan dnia", or accept items one by one.')
         elif args.cmd == "acp":
             from .acp import serve_stdio
             c.conn.close()

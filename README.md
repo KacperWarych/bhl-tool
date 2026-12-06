@@ -1258,6 +1258,33 @@ running, the rule-based router of ticket 11 answers instead. Try:
 "Kto jest najbardziej pilny w rejestrze potrzeb i kto może do niego pójść?",
 "Ile godzin można pracować na zimnie?", "Czy ktoś się spóźnia z powrotem?".
 
+#### Morning plan and new volunteers (ticket 18)
+
+Type **`plan dnia`** in the IDE. The agent reads all volunteers and open tasks.
+The safety rules list who *may* do each task (verified skills, pairs, 4 h cold
+cap, availability, overlaps). The local model then picks one volunteer per task
+across the whole day, matching skills, spreading the load and avoiding double
+bookings. The code checks every choice: if the model invents an ID or books
+someone twice, the best rule-ranked candidate replaces that pick and a note
+says so. The IDE then asks **once** to approve the whole plan
+(`session/request_permission`). Each assignment is checked by the rules again
+when it is accepted, and any refusal is shown with its reason, e.g. "would make
+6 h in the cold". About 30 s for 15 tasks with `qwen3.5:4b`
+(`coordinator/planner.py`).
+
+To prepare the plan every morning without assigning anyone:
+
+```sh
+# crontab -e   (07:00 every day)
+0 7 * * * cd /ABSOLUTE/PATH/bhl-tool && BHL_LLM=on python3 -m coordinator --db data/pokaz.sqlite plan-day --as planner >> data/plan.log
+```
+
+**New volunteer:** when a volunteer registers (web UI, Lilit check-in), the next
+prompt in the IDE starts with `tasks_for_volunteer`. It lists the open tasks
+the rules allow them to take, scarcest first ("nobody else can do it"), and the
+busiest volunteers they could relieve. The model can also call this tool itself:
+"Przyszedł PA-V0024, co może robić?".
+
 Without the model, questions run the allowlisted chat tools of ticket 11 and
 appear as tool calls. The only write is `accept <task id> <volunteer id>`: the IDE asks the
 person to allow it each time (`session/request_permission`), and it is

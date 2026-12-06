@@ -24,6 +24,8 @@ from typing import Optional
 
 PROTOCOL_VERSION = 1
 ACCEPT = re.compile(r"\b(?:accept|przydziel|zatwierd[zź])\b\s+([\w]+-T\d+)\s+([\w]+-V\d+)", re.I)
+PLAN = re.compile(r"plan\w* (dnia|dzie\w*|na dzi\w*)|poranny plan|morning plan|plan (the )?day|"
+                  r"rozdziel zadania|przydziel zadania|zaplanuj (dzie\w*|dzi\w*)", re.I)
 MAX_LINE = 1_000_000
 
 
@@ -123,7 +125,7 @@ class AcpAgent:
 
     def new_session(self, params: dict) -> dict:
         session_id = "sess_" + uuid.uuid4().hex
-        self.sessions[session_id] = {"cwd": params.get("cwd")}
+        self.sessions[session_id] = {"cwd": params.get("cwd"), "known": {v.id for v in self.c.list_volunteers()}}
         return {"sessionId": session_id}
 
     def prompt(self, params: dict) -> dict:
@@ -139,8 +141,11 @@ class AcpAgent:
             self.say(session_id, "Ask about tasks, candidates, fuel, overdue volunteers or procedures.")
             return {"stopReason": "end_turn"}
         try:
+            self.newcomers(session_id)
             match = ACCEPT.search(text)
-            if match:
+            if PLAN.search(text) and not match:
+                self.plan(session_id)
+            elif match:
                 self.accept(session_id, match.group(1).upper(), match.group(2).upper())
             else:
                 self.ask(session_id, text)
@@ -201,6 +206,64 @@ class AcpAgent:
             show(call)
         self.say(session_id, result["answer"] + _readable(result.get("tool_calls", [])))
 
+    def tool(self, session_id, call_id, title, kind, status, text, raw=None):
+        self.update(session_id, {"sessionUpdate": "tool_call", "toolCallId": call_id, "title": title, "kind": kind,
+                                 "status": status, "rawInput": raw or {}, "content": [_text(text)]})
+
+    def newcomers(self, session_id: str) -> None:
+        """A volunteer registered since the last prompt: find work for them right away."""
+        from .planner import tasks_for_volunteer
+        known = self.sessions[session_id].setdefault("known", set())
+        current = {v.id for v in self.c.list_volunteers()}
+        for vid in sorted(current - known):
+            r = tasks_for_volunteer(self.c, vid)
+            lines = [f"  {t['task_id']} {t['name']} at {t['starts_at']} ({t['relieves']})" for t in r["can_take"][:5]]
+            self.tool(session_id, f"new-{vid}-{uuid.uuid4().hex[:6]}", f"tasks_for_volunteer(volunteer_id={vid})",
+                      "search", "completed", _summary({"result": r}), {"volunteer_id": vid})
+            self.say(session_id, f"New volunteer {vid} ({r['name']}) registered. They can take:\n"
+                     + ("\n".join(lines) if lines else "  no open task right now")
+                     + "\nTo assign: accept <task id> " + vid + "\n\n")
+        self.sessions[session_id]["known"] = current
+
+    def plan(self, session_id: str) -> None:
+        """Morning plan: rules filter, the local model chooses, the person approves the whole plan."""
+        from .planner import plan_day, apply_plan
+        from . import llm_agent
+        self.update(session_id, {"sessionUpdate": "agent_thought_chunk", "content": {"type": "text", "text":
+            "Reading volunteers and open tasks; safety rules list who may go; "
+            + (f"local model {llm_agent.model_name()} chooses across the day…\n" if llm_agent.enabled()
+               else "rules choose (local model off)…\n")}})
+        call_id = "plan-" + uuid.uuid4().hex[:8]
+        self.tool(session_id, call_id, "plan_day", "think", "in_progress", "Building today's plan…")
+        r = plan_day(self.c, self.actor)
+        if session_id in self.cancelled:
+            raise Cancelled()
+        rows = [f"  {p['task_id']} → {p['volunteer_id']}  [{p['source']}] {p['reason']}" for p in r["plan"]]
+        body = (f"Plan for {r['tasks']} open task(s), made by {r['model'] or 'the rules'}:\n" + "\n".join(rows)
+                + ("".join(f"\n  {u['task_id']} {u['name']}: nobody free/eligible" for u in r["unstaffed"]))
+                + ("".join(f"\n  note: {n}" for n in r["notes"])))
+        self.update(session_id, {"sessionUpdate": "tool_call_update", "toolCallId": call_id, "status": "completed",
+                                 "content": [_text(body)]})
+        self.say(session_id, body + "\n\n")
+        if not r["plan"]:
+            self.say(session_id, "Nothing to assign.")
+            return
+        apply_id = "apply-" + uuid.uuid4().hex[:8]
+        title = f"Assign {len(r['plan'])} volunteer(s) from today's plan, recorded as {self.actor}"
+        self.update(session_id, {"sessionUpdate": "tool_call", "toolCallId": apply_id, "title": title,
+                                 "kind": "edit", "status": "pending", "rawInput": {"plan": r["plan"]}})
+        if not self.ask_permission(session_id, apply_id, title, "Approve the whole plan", "Do not assign anyone"):
+            self.update(session_id, {"sessionUpdate": "tool_call_update", "toolCallId": apply_id, "status": "failed",
+                                     "content": [_text("Plan not applied: the person at the client did not allow it.")]})
+            self.say(session_id, "Plan not applied. Proposals are recorded; you can accept items one by one.")
+            return
+        out = apply_plan(self.c, self.actor, r["plan"])
+        text = (f"Assigned {len(out['accepted'])}: " + ", ".join(f"{a['volunteer_id']}→{a['task_id']}" for a in out["accepted"])
+                + "".join(f"\n  refused by the rules: {f['task_id']} {f['volunteer_id']}: {f['error']}" for f in out["refused"]))
+        self.update(session_id, {"sessionUpdate": "tool_call_update", "toolCallId": apply_id,
+                                 "status": "completed", "content": [_text(text)]})
+        self.say(session_id, text + f"\nRecorded in the audit log as {self.actor}.")
+
     def accept(self, session_id: str, tid: str, vid: str) -> None:
         from .safety import ExcludedTaskError
         from .service import CoordinatorError
@@ -236,14 +299,15 @@ class AcpAgent:
                                  "content": [_text(f"{vid} assigned to {tid} by {self.actor}.")]})
         self.say(session_id, f"Accepted: {vid} for {tid}, recorded in the audit log as {self.actor}.")
 
-    def ask_permission(self, session_id: str, call_id: str, title: str) -> bool:
+    def ask_permission(self, session_id: str, call_id: str, title: str, allow: str = "Accept this candidate",
+                       reject: str = "Do not assign") -> bool:
         self.next_id += 1
         request_id = f"perm-{self.next_id}"
         self.send({"jsonrpc": "2.0", "id": request_id, "method": "session/request_permission", "params": {
             "sessionId": session_id,
             "toolCall": {"toolCallId": call_id, "title": title, "kind": "edit"},
-            "options": [{"optionId": "allow", "name": "Accept this candidate", "kind": "allow_once"},
-                        {"optionId": "reject", "name": "Do not assign", "kind": "reject_once"}]}})
+            "options": [{"optionId": "allow", "name": allow, "kind": "allow_once"},
+                        {"optionId": "reject", "name": reject, "kind": "reject_once"}]}})
         while True:
             msg = self.read()
             if msg is None:

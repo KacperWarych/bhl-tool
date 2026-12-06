@@ -27,6 +27,8 @@ TOOLS = [
     ("propose_candidates", "Rank candidates for one task and record a proposal. Does NOT assign anyone.",
      {"task_id": "Task ID, e.g. PA-T0001"}),
     ("volunteers", "List registered volunteers with skills (true = verified), availability and limits.", {}),
+    ("tasks_for_volunteer", "For one (e.g. newly arrived) volunteer: open tasks the safety rules let them take, "
+     "scarcest first, and the busiest volunteers they could relieve.", {"volunteer_id": "Volunteer ID, e.g. PA-V0024"}),
     ("needs_register", "List people who need help (elderly, sick, alone), most urgent first.", {}),
     ("escalation_queue", "Overdue volunteers who did not report back, and open emergencies.", {}),
     ("fuel_ledger", "Fuel balances of the point and of volunteers, and fuel requests to HQ.", {}),
@@ -49,6 +51,7 @@ Rules:
 - Who may go to a task is decided ONLY by eligibility or propose_candidates (they apply safety
   rules: pairs, cold limits, verified skills). Never recommend a volunteer from the roster alone;
   if there is no task for the need, say a task must be created first.
+- For a whole-day plan, tell the operator to type: plan dnia (the planner then asks for approval).
 - You cannot assign anyone. To assign, the operator types: accept <task id> <volunteer id>,
   and approves it in the IDE.
 - Answer short and clear for an operator under time pressure, in the language of the question.
