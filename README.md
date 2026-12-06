@@ -30,7 +30,8 @@ Implemented so far (tickets in `.scratch/volunteer-coordinator/issues/`):
 - **Windows:** `Uruchom pulpit (Windows).bat`.
 
 Skrypt sam szuka Pythona 3.9+. Jeśli go nie ma, mówi, skąd go pobrać (python.org, około 45 MB, bez Xcode),
-i otwiera statyczny podgląd pulpitu (`praca Bartek L/pulpit_podglad.html`). Okno terminala musi zostać
+i otwiera wersję w przeglądarce (`praca Bartek L/pulpit_podglad.html`: działające zakładki na fikcyjnych
+danych, bez Pythona i serwera; odświeżenie: `python3 scripts/zbuduj_podglad.py`). Okno terminala musi zostać
 otwarte, dopóki korzystasz z panelu.
 
 **Z terminala:** potrzebny tylko Python 3.9+ (bez instalowania pakietów, bez internetu, bez konta w chmurze):
