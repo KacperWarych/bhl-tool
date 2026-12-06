@@ -60,6 +60,118 @@ ZGLOSZENIE_LILIT = {
 }
 
 
+# Większy zestaw fikcyjnych danych, żeby pokaz wyglądał jak prawdziwy punkt.
+IMIONA = ["Agnieszka", "Bartosz", "Celina", "Dawid", "Ewa", "Filip", "Grażyna", "Hubert", "Iwona", "Jakub",
+          "Kinga", "Łukasz", "Magda", "Norbert", "Olga", "Paweł", "Renata", "Szymon", "Teresa", "Wojciech"]
+ULICE = ["Brzozowa", "Wrzosowa", "Lipowa", "Klonowa", "Akacjowa", "Dębowa"]
+PROFILE = [  # (umiejętności, zweryfikowane, dźwiga 20 kg, 10 pięter, godzin na zimnie, weryfikacja, języki)
+    (["medical_nurse", "first_aid_course"], ["medical_nurse", "first_aid_course"], False, True, 3, "vouched_by_org", []),
+    (["medical_paramedic", "driver"], ["medical_paramedic"], True, True, 4, "background_checked", []),
+    (["driver", "osp_member"], [], True, True, 5, "id_checked", []),
+    (["first_aid_course", "cyclist"], ["first_aid_course"], False, True, 3, "id_checked", []),
+    (["kitchen"], [], False, False, 2, "id_checked", []),
+    (["care_training", "patient_handling"], ["care_training", "patient_handling"], True, True, 3, "vouched_by_org", []),
+    (["languages", "teacher"], ["teacher"], False, False, 1, "id_checked", ["uk", "en"]),
+    (["runner", "radio_licensed"], ["radio_licensed"], True, True, 4, "id_checked", []),
+    (["plumbing"], [], True, True, 4, "id_checked", []),
+    ([], [], True, True, 4, "id_checked", []),
+]
+ZMIANY = [["06:00-22:00"], ["00:00-24:00"], ["08:00-20:00"], ["12:00-24:00"], ["06:00-14:00"]]
+WIECEJ_POTRZEB = [
+    ("Zbigniew (synthetic)", "Klonowa 4, flat 33", "welfare_check", "dependent", 88, 7, True, 20),
+    ("Krystyna (synthetic)", "Akacjowa 2, flat 15", "warmth", "vulnerable", 79, 5, True, 26),
+    ("Nowak family, twins 4 months (synthetic)", "Dębowa 11, flat 8", "food", "vulnerable", 29, 3, False, 5),
+    ("Henryk, home oxygen (synthetic)", "Lipowa 9, flat 21", "care_support", "dependent", 71, 4, True, 2),
+    ("Janina (synthetic)", "Wrzosowa 16, flat 40", "water", "vulnerable", 84, 10, True, 12),
+    ("Marian (synthetic)", "Brzozowa 3, flat 2", "transport", "dependent", 66, 0, False, 8),
+    ("Wiśniewski family, newborn (synthetic)", "Klonowa 8, flat 19", "food", "vulnerable", 33, 6, False, 4),
+    ("Danuta (synthetic)", "Akacjowa 6, flat 27", "welfare_check", "vulnerable", 81, 9, True, 18),
+    ("Leszek, wheelchair (synthetic)", "Dębowa 5, flat 30", "care_support", "dependent", 58, 8, True, 7),
+    ("Barbara (synthetic)", "Lipowa 12, flat 4", "warmth", "none", 76, 1, True, 3),
+    ("Tadeusz (synthetic)", "Wrzosowa 2, flat 11", "water", "vulnerable", 90, 4, False, 15),
+    ("Zofia, insulin (synthetic)", "Klonowa 1, flat 25", "care_support", "dependent", 68, 5, True, 9),
+    ("Mazur family, toddler (synthetic)", "Brzozowa 15, flat 6", "warmth", "vulnerable", 35, 2, False, 6),
+    ("Ryszard (synthetic)", "Akacjowa 10, flat 38", "welfare_check", "none", 70, 10, True, 22),
+    ("Elżbieta (synthetic)", "Dębowa 7, flat 14", "food", "vulnerable", 83, 3, True, 11),
+]
+WIECEJ_ZADAN = [  # (typ, za ile godzin start, czas w minutach, pola)
+    ("FOOD-4", 1, 90, dict(street="Dębowa", building="11", description="infant formula and water, twins 4 months")),
+    ("MED-1", 2, 120, dict(origin="Emergency pharmacy, Klonowa 20", destination="Lipowa 9 and Klonowa 1")),
+    ("HEAT-2", 6, 150, dict(street="Akacjowa", building="2", stairwell="A", description="evening round: CO and candle warnings")),
+    ("SEN-1", 3, 180, dict(street="Klonowa", building="4", stairwell="B", description="door-to-door, 12 seniors living alone")),
+    ("SEN-4", 4, 90, dict(street="Wrzosowa", building="16", stairwell="A", description="blankets and hot-water bottles")),
+    ("FOOD-2", 2, 240, dict(street="Lipowa", building="12", stairwell="A", description="hot meals to flats")),
+    ("WAT-2", 1, 120, dict(site="Water tanker, Brzozowa square")),
+    ("INFO-1", 0, 180, dict(origin="Aid point", destination="Notice boards, Klonowa and Akacjowa")),
+    ("HEAT-1", 5, 360, dict(site="School no. 5 gym")),
+    ("FOOD-1", 3, 180, dict(site="Point warehouse")),
+]
+ZAPISY_LILIT = [
+    ("Marta", "Zielińska", "Mokotów", "samochod", "ratownik medyczny, prawo jazdy B"),
+    ("Igor", "Kowalczuk", "Ochota", "pieszo", "znam ukraiński i rosyjski, opiekun osób starszych"),
+    ("Natalia", "Lewandowska", "Wola", "rower", "pielęgniarka, kurs pierwszej pomocy"),
+]
+
+
+def wiecej_danych(c, teraz):
+    """Dokłada fikcyjnych wolontariuszy, zadania, osoby i zapisy. Błędny wiersz pomija, pokaz idzie dalej."""
+    import random
+    los = random.Random(7)
+    nowi = []
+    for i, imie in enumerate(IMIONA):
+        um, zw, dz, sch, zimno, wer, jez = PROFILE[i % len(PROFILE)]
+        try:
+            nowi.append(c.register_volunteer(
+                OBSLUGA, name=f"{imie} (synthetic)", contact=f"600-100-{i:03d}", home_street=los.choice(ULICE),
+                home_building=str(los.randint(1, 20)), skills=um, verified_skills=zw, can_carry_20kg=dz,
+                can_climb_10_floors=sch, cold_tolerance_hours=zimno, availability=ZMIANY[i % len(ZMIANY)],
+                vetting=wer, languages=jez, own_resources={"car": True, "fuel_litres": 15} if "driver" in um else None))
+        except Exception as e:  # noqa: BLE001
+            print(f"(pomijam wolontariusza {imie}: {e})")
+    for vid in nowi + [v.id for v in c.list_volunteers() if v.id not in nowi]:
+        try:
+            c.record_light(vid, OBSLUGA, torch=True, charged_phone=True)
+        except Exception:  # noqa: BLE001
+            pass
+    for vid in nowi[:14]:  # część już w punkcie, z oceną energii 1–5
+        try:
+            c.check_in(vid, OBSLUGA, energy=los.choice([3, 4, 4, 5, 2]))
+        except Exception as e:  # noqa: BLE001
+            print(f"(pomijam check-in {vid}: {e})")
+    for imie, adres, kategoria, zdrowie, wiek, pietro, sam, godzin in WIECEJ_POTRZEB:
+        try:
+            c.register_need(OBSLUGA, name=imie, address=adres, category=kategoria, health=zdrowie, age=wiek,
+                            floor=pietro, living_alone=sam,
+                            last_checked_at=(teraz - timedelta(hours=godzin)).isoformat(timespec="minutes"))
+        except Exception as e:  # noqa: BLE001
+            print(f"(pomijam osobę {imie}: {e})")
+    zadania = []
+    for typ, za_ile, minuty, pola in WIECEJ_ZADAN:
+        start_z = (teraz + timedelta(hours=za_ile)).replace(minute=0, second=0, microsecond=0)
+        try:
+            extra = {}
+            zadania.append(c.create_task(OBSLUGA, typ, starts_at=start_z.isoformat(timespec="minutes"),
+                                         ends_at=(start_z + timedelta(minutes=minuty)).isoformat(timespec="minutes"),
+                                         **pola, **extra))
+        except Exception as e:  # noqa: BLE001
+            print(f"(pomijam zadanie {typ}: {e})")
+    for tid in zadania[:6]:  # agent od razu proponuje kandydatów; zatwierdza człowiek
+        try:
+            c.propose(tid, OBSLUGA)
+        except Exception as e:  # noqa: BLE001
+            print(f"(pomijam propozycję {tid}: {e})")
+    for i, (imie, nazwisko, dzielnica, transport, umiejetnosci) in enumerate(ZAPISY_LILIT):
+        try:
+            c.receive_lilit_signup({
+                "id": f"6F1C2A3B-0000-4000-8000-00000000B{i:03d}", "imie": imie, "nazwisko": f"{nazwisko} (synthetic)",
+                "telefon": f"600-200-{i:03d}", "dzielnica": dzielnica, "transport": transport,
+                "max_godzin_dziennie": 8, "moze_dzwigac": True, "moze_chodzic_po_schodach": True,
+                "umiejetnosci_wpisane": umiejetnosci, "zgoda_rodo": True, "data_zapisu": "2026-12-05T18:00:00Z"},
+                reader=None)
+        except Exception as e:  # noqa: BLE001
+            print(f"(pomijam zapis z Lilit {imie}: {e})")
+
+
 def sprawdz_sqlite() -> None:
     try:
         sqlite3.connect(":memory:").execute("SELECT json_extract('{\"a\":1}', '$.a')").fetchone()
@@ -104,6 +216,7 @@ def przygotuj_baze(zostaw: bool) -> None:
             c.register_need(OBSLUGA, name=imie, address=adres, category=kategoria, health=zdrowie,
                             age=wiek, floor=pietro, living_alone=sam,
                             last_checked_at=(teraz - timedelta(hours=godzin)).isoformat(timespec="minutes"))
+        wiecej_danych(c, teraz)
         c.check_needs()  # osoba bez wizyty od ponad 24 h trafia do pilnych
         procedury = os.path.join(KATALOG, "fixtures", "procedures")
         for plik in sorted(os.listdir(procedury)):  # procedury do wyszukiwania z cytatem

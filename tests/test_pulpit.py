@@ -52,9 +52,9 @@ class StartScriptTest(unittest.TestCase):
             start.przygotuj_baze(zostaw=False)
             c = Coordinator.open(start.BAZA)
             try:
-                self.assertEqual(len(c.list_needs()), len(start.POTRZEBUJACY))
+                self.assertEqual(len(c.list_needs()), len(start.POTRZEBUJACY) + len(start.WIECEJ_POTRZEB))
                 self.assertTrue(c.escalations())  # one person unchecked for over 24 h
-                self.assertEqual(len(c.pending_lilit_intakes()), 1)
+                self.assertEqual(len(c.pending_lilit_intakes()), 1 + len(start.ZAPISY_LILIT))
                 self.assertTrue(c.list_volunteers())
             finally:
                 c.conn.close()
