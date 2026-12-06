@@ -32,50 +32,41 @@ do czytania umiejętności; `NormalizatorLLM` sam przechodzi wtedy na JSON w tre
 
 ## Uruchomienie serwera (laptop koordynatora)
 
+Serwer FastAPI (`agent/serwer.py`) został zastąpiony koordynatorem z katalogu głównego repo (ticket 16). Apka działa bez zmian:
+te same ścieżki (`POST /wolontariusze`, `GET /katalog`) i ten sam JSON.
+
 ```bash
-cd agent
-pip install -r requirements.txt
-uvicorn serwer:app --host 0.0.0.0 --port 8000
+cd ..   # katalog główny repo
+python3 -m coordinator --db data/point-a.sqlite init --point-id PA --point-name "Punkt A"   # raz
+BHL_LLM=on python3 -m coordinator --db data/point-a.sqlite serve --phone-api
+# panel obsługi: http://127.0.0.1:8765/   telefony: http://<IP laptopa>:8000
 ```
 
-| Zmienna | Domyślnie | Co robi |
-|---|---|---|
-| `MODEL` | `qwen3.5:4b` | model Ollamy |
-| `MODEL_NORMALIZACJA` | (= `MODEL`) | osobny model tylko do umiejętności (furtka na Bielika) |
-| `OLLAMA_HOST` | `http://localhost:11434` | adres Ollamy |
-| `UZYJ_LLM` | `1` | `0` = tylko słownik, bez modelu |
-| `WOLONTARIUSZE_DB` | `wolontariusze.db` | plik SQLite |
-
-Sprawdzone 5.12 na Qwenie: zapis wolontariusza, normalizacja w tle, check-in z samego kodu QR (zakłada rekord, gdy osoby nie ma
-w bazie), lista obecnych. Bez działającej Ollamy serwer się nie wywraca: frazy zostają w `nierozpoznane`.
-
-| Endpoint | Co robi |
-|---|---|
-| `POST /wolontariusze` | zapis z apki; od razu słownik, w tle LLM dla reszty i dla CV |
-| `GET /wolontariusze`, `GET /wolontariusze/{id}` | lista / jeden profil |
-| `POST /checkin` | `{"qr": "<treść kodu>"}` albo `{"id": "..."}`; ustawia `obecny=1` |
-| `GET /obecni` | kto jest w punkcie (tylko oni dostają zadania) |
-| `GET /katalog` | słownik umiejętności |
+- Zgłoszenie z apki jest *niekompletne*, dopóki obsługa nie uzupełni danych na żywo; wcześniej nie dostaje zadań.
+- Check-in: obsługa skanuje kartę QR na stronie „Lilit check-in” (`/lilit`). Telefon nie melduje się sam (`/checkin` zwraca 403).
+- Model: `BHL_OLLAMA_MODEL` (domyślnie `qwen3.5:4b`), `BHL_SKILL_MODEL` = furtka na Bielika tylko do umiejętności,
+  `--no-skill-model` = sam słownik. Ollama musi działać na tym samym laptopie.
+- Szczegóły: sekcja „Ticket 16” w `README.md` w katalogu głównym.
 
 ## Jak używać w agencie
 
+Koordynator ma własną kopię normalizacji: `coordinator/skill_intake.py` (ten sam algorytm i słownik, polskie id mapowane na jego
+umiejętności). `agent/normalizacja.py` zostaje dla benchmarku:
+
 ```python
 from normalizacja import Katalog, NormalizatorLLM, normalizuj_profil
-
-katalog = Katalog.z_pliku()                       # shared/skills_catalog.json
-llm = NormalizatorLLM(katalog)                    # qwen3.5:4b, albo MODEL / MODEL_NORMALIZACJA
-wynik = normalizuj_profil(katalog, "kurs pierwszej pomocy, prawko", cv_tekst, llm)
-# {"umiejetnosci": [{"id", "nazwa", "zrodlo", "metoda", "wymaga_weryfikacji", "zweryfikowane"}], "nierozpoznane": [...]}
+wynik = normalizuj_profil(Katalog.z_pliku(), "kurs pierwszej pomocy, prawko", None, NormalizatorLLM(Katalog.z_pliku()))
 ```
 
-- `metoda`: `slownik` / `slownik_cv` (pewne), `llm` / `llm_cv` (propozycja modelu), `qr` (z check-inu).
-  Traktuj `llm*` jako sugestię dla koordynatora. Przykład z testu: z „opiekowałam się babcią z Alzheimerem” Qwen dodał
-  `opieka_dzieci` (słownik dobrze dał `opiekun_seniorow`).
-- Kwalifikacje medyczne mają `zweryfikowane: false` do ręcznej weryfikacji. Do szpitala tylko zweryfikowani.
-- Przydział zadań: gotowe narzędzie i prompt w `benchmark/benchmark_modeli.py` (`NARZEDZIE_PRZYDZIAL`, `SYSTEM_PRZYDZIAL`,
-  6 scenariuszy w `PRZYDZIALY`). Proponowany podział: twarde reguły w kodzie (zweryfikowani do szpitala, zajęci, schody,
-  dźwiganie, język, odległość) zawężają kandydatów, Qwen wybiera i uzasadnia, koordynator zatwierdza przez
-  `session/request_permission` w ACP.
+- `metoda`: `slownik` / `slownik_cv` (pewne), `llm` / `llm_cv` (propozycja modelu), `qr` (z karty QR).
+  Traktuj `llm*` jako sugestię dla koordynatora; w panelu są pokazane, ale nie zaznaczone. Przykład z testu: z „opiekowałam się
+  babcią z Alzheimerem” Qwen dodał `opieka_dzieci` (słownik dobrze dał `opiekun_seniorow`).
+- Kwalifikacje medyczne są niezweryfikowane do ręcznej weryfikacji. Do szpitala tylko zweryfikowani.
+- Narzędzie i prompt przydziału z benchmarku: `benchmark/benchmark_modeli.py` (`NARZEDZIE_PRZYDZIAL`, `SYSTEM_PRZYDZIAL`,
+  6 scenariuszy w `PRZYDZIALY`).
+
+Przydział zadań robi koordynator: twarde reguły zawężają kandydatów, model (Ollama, qwen3.5:4b) tylko porządkuje ich kolejność,
+a człowiek zatwierdza, także przez ACP (`python3 -m coordinator --db ... acp --as <imię>`, potwierdzenie przez `session/request_permission`).
 
 ## Apka na iPhone'a: Lilit
 
@@ -112,6 +103,6 @@ Modele, których nie było na dysku, sam pobiera i po teście usuwa (`--zostaw`,
 - [ ] Wpisać prawdziwe punkty koordynacji w `shared/mapa/punkty_koordynacji.json`.
 - [ ] Rejestr osób potrzebujących pomocy (adresy, piętro, winda, kto mieszka, czym grzeją, czujnik czadu): tylko na laptopie
       koordynatora (RODO), po stronie agenta.
-- [ ] Przydział zadań w agencie ACP według podziału wyżej.
+- [x] Przydział zadań w agencie ACP (koordynator, ticket 16).
 
 Więcej kontekstu i decyzji: `CLAUDE.md`.
