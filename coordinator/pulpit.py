@@ -152,8 +152,7 @@ def dashboard_page(c, staff: str, page) -> str:
             f"{', ' + _e(e.get('address')) if e.get('address') else ''}: {_e(POWODY.get(e.get('reason', ''), e.get('reason', '')))}</li>"
             for e in eskalacje[:6])
         pilne = (f"<section class='pilne' role='alert'><h2>Relay to emergency services: {len(eskalacje)}</h2>"
-                 f"<ul>{wiersze}</ul><p class='cicho'>Relay by radio or phone, then confirm in the "
-                 f"<a href='/queue'>queue</a>. The app never sends anything itself.</p></section>")
+                 f"<ul>{wiersze}</ul><p class='cicho'>Relay by radio or phone. The app sends nothing itself.</p></section>")
 
     kafle = [
         (len(kolejka), 'tasks waiting', 'open or proposed', '/queue'),
@@ -189,9 +188,8 @@ def dashboard_page(c, staff: str, page) -> str:
             f"floor {_e(n['floor'])}{', lives alone' if n['living_alone'] else ''}</span></td>"
             f"<td>{_e(_godzina(n['last_checked_at']))}</td></tr>"
             for n in potrzeby[:6])
-        potrzeby_html = (f"<table><tr><th>Score</th><th>Who</th><th>Need</th><th>Last check</th></tr>"
-                         f"{wiersze}</table><p class='cicho'>Score: health ×4, age 65–79 +1, 80+ +2, "
-                         f"floor +1 (up to 10), lives alone +3. Logistics order, not a medical assessment.</p>")
+        potrzeby_html = (f"<table><tr><th title='health ×4, age 65–79 +1, 80+ +2, floor +1 (up to 10), lives alone +3. Logistics order, not a medical assessment.'>Score</th><th>Who</th><th>Need</th><th>Last check</th></tr>"
+                         f"{wiersze}</table>")
     else:
         potrzeby_html = "<p class='cicho'>The registry is empty. Add people under <a href='/needs'>Needs registry</a>.</p>"
 
@@ -202,9 +200,7 @@ def dashboard_page(c, staff: str, page) -> str:
             f"<td>{len(z['profile'].get('skills', []))} recognised"
             f"{', ' + str(len(z['profile'].get('unrecognised', []))) + ' to review' if z['profile'].get('unrecognised') else ''}</td></tr>"
             for z in zapisy[:5])
-        zapisy_html = (f"<table><tr><th>From the Lilit app</th><th>Skills</th></tr>{wiersze}</table>"
-                       f"<p class='cicho'>A sign-up is not a volunteer yet: staff complete the record at check-in, "
-                       f"and every skill waits for a document check.</p>")
+        zapisy_html = (f"<table><tr><th>From the Lilit app</th><th>Skills</th></tr>{wiersze}</table>")
     else:
         zapisy_html = "<p class='cicho'>No new sign-ups from phones.</p>"
 
@@ -231,9 +227,7 @@ def dashboard_page(c, staff: str, page) -> str:
     <section class='karta'><span class='etykieta'>Local model</span><h2>Model status</h2>{model_html}</section>
     <section class='karta'><span class='etykieta'>Lilit app</span><h2>Sign-ups to complete</h2>{zapisy_html}</section>
     <section class='karta'><span class='etykieta'>Principle</span><h2>The agent proposes, a person decides</h2>
-    <p class='cicho'>Code rejects people without verified skills, busy, fatigued or without a pair after dark.
-    Rules and the local model rank the rest. An assignment is recorded only after the coordinator
-    accepts it, under their name in the log.</p></section>
+    <p class='cicho'>Code filters, the local model ranks, the coordinator accepts.</p></section>
   </div>
 </div>"""
     return page("Coordinator dashboard", body, c)

@@ -98,11 +98,17 @@ def przygotuj_baze(zostaw: bool) -> None:
     try:
         seed_demo(c, FIXTURE)
         teraz = datetime.now()
+        for v in c.list_volunteers():  # latarki: zadania po zmroku mają wtedy kandydatów
+            c.record_light(v.id, OBSLUGA, torch=True, charged_phone=True)
         for imie, adres, kategoria, zdrowie, wiek, pietro, sam, godzin in POTRZEBUJACY:
             c.register_need(OBSLUGA, name=imie, address=adres, category=kategoria, health=zdrowie,
                             age=wiek, floor=pietro, living_alone=sam,
                             last_checked_at=(teraz - timedelta(hours=godzin)).isoformat(timespec="minutes"))
         c.check_needs()  # osoba bez wizyty od ponad 24 h trafia do pilnych
+        procedury = os.path.join(KATALOG, "fixtures", "procedures")
+        for plik in sorted(os.listdir(procedury)):  # procedury do wyszukiwania z cytatem
+            if plik.endswith(".md"):
+                c.ingest_procedures(OBSLUGA, plik[:-3], os.path.join(procedury, plik))
         try:
             # Bez modelu w tle: pokaz ma działać na każdym komputerze.
             c.receive_lilit_signup(ZGLOSZENIE_LILIT, reader=None)

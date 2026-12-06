@@ -26,8 +26,8 @@ DOMYSLNY = os.path.join(KATALOG, "Lilit-dashboard.html")
 STRONY = ["/", "/queue", "/tasks", "/volunteers", "/lilit", "/needs", "/agent", "/procedures",
           "/fuel", "/paper", "/sync", "/voice", "/audit"]
 PYTANIA = {  # przykładowe zapytania, żeby agent i procedury miały wynik do pokazania
-    "/agent": "who can go to SEN-2? propose",
-    "/procedures": "carbon monoxide",
+    "/agent": "who can go to PA-T0002? propose",
+    "/procedures": "printed rosters",
 }
 
 
@@ -67,12 +67,41 @@ def main() -> int:
         if status.startswith("200"):
             strony[link] = html
 
-    def tresc(html):
+    def zwin_formularze(html):
+        """Mniej tekstu: formularze zwinięte pod jednym przyciskiem, bez powtarzanego pola z imieniem."""
+        html = re.sub(r"<p><label>Your name \(staff, recorded in the audit log\) <input name='actor'[^>]*></label></p>",
+                      "", html)
+
+        def komorka(m):
+            return (m.group(1) + "<details class='akcje'><summary>Actions</summary>" + m.group(2) + "</details></td>"
+                    if "<form" in m.group(2) else m.group(0))
+        html = re.sub(r"(<td[^>]*>)(.*?)</td>", komorka, html, flags=re.S)
+
+        def formularz(m):
+            przycisk = re.findall(r"<button[^>]*>(.*?)</button>", m.group(0), re.S)
+            napis = re.sub(r"<[^>]+>", "", przycisk[-1]).strip() if przycisk else "Form"
+            return f"<details class='formularz'><summary>{napis}</summary>{m.group(0)}</details>"
+        czesci = re.split(r"(<details class='akcje'>.*?</details>)", html, flags=re.S)
+        return "".join(c if c.startswith("<details") else re.sub(r"<form .*?</form>", formularz, c, flags=re.S)
+                       for c in czesci)
+
+    def tresc(html, sciezka=""):
         body = html.split("<body>", 1)[1].rsplit("</body>", 1)[0]
-        return re.sub(r"<nav>.*?</nav>", "", body, count=1, flags=re.S)
+        body = re.sub(r"<nav>.*?</nav>", "", body, count=1, flags=re.S)
+        if sciezka == "/agent":  # wyniki narzędzi zwinięte, ostatni (propozycja) otwarty
+            sekcje = body.count("<section><h2>")
+            for i in range(sekcje):
+                otwarte = " open" if i == sekcje - 1 else ""
+                body = body.replace("<section><h2>", f"<details class='narzedzie'{otwarte}><summary>", 1)
+            body = re.sub(r"(<details class='narzedzie'[^>]*><summary>)(.*?)</h2>", r"\1\2</summary>", body, flags=re.S)
+            body = body.replace("</section>", "</details>")
+            return body
+        if sciezka in PYTANIA:
+            return body
+        return zwin_formularze(body)
 
     nav = re.search(r"<nav>.*?</nav>", strony["/"], re.S).group(0)
-    sekcje = "".join(f"<section class='strona' data-p='{p}' hidden>{tresc(h)}</section>" for p, h in strony.items())
+    sekcje = "".join(f"<section class='strona' data-p='{p}' hidden>{tresc(h, p)}</section>" for p, h in strony.items())
     calosc = nav + sekcje
 
     def link(m):
@@ -89,9 +118,8 @@ def main() -> int:
         if i >= 0 and j >= 0:
             calosc = calosc[:j] + f"<input value='{pytanie}' name='question'" + calosc[j + len("<input name='question'"):]
 
-    baner = ("<p class='baner'>Browser version: a snapshot of the running panel on synthetic data. "
-             "Tabs work, forms are disabled. Full panel: <code>python3 start.py</code> "
-             "on the coordinator laptop (offline).</p>")
+    baner = ("<p class='baner'>Snapshot on synthetic data · forms are off · full app: "
+             "<code>python3 start.py</code></p>")
     skrypt = """<script>
 function pokaz(){var p=(location.hash||'#/').slice(1);var jest=false;
 document.querySelectorAll('.strona').forEach(function(s){var t=s.getAttribute('data-p')===p;s.hidden=!t;if(t)jest=true;});
@@ -104,7 +132,17 @@ alert('View-only version. Forms work in the full panel: python3 start.py');});})
 document.querySelectorAll('[data-brak]').forEach(function(a){a.style.opacity='.55';a.title='Available in the full panel';});
 </script>"""
     css = STYLE + "\n.baner{margin:0 0 18px;padding:10px 16px;border-radius:12px;background:#1F140C;" \
-                  "border:1px solid rgba(255,157,107,.3);color:#FFE8D9;font-size:14px}"
+                  "border:1px solid rgba(255,157,107,.3);color:#FFE8D9;font-size:13px}" \
+                  "\n@media screen{details>summary{cursor:pointer;list-style:none;display:inline-block;padding:6px 14px;" \
+                  "border-radius:999px;border:1px solid rgba(255,240,230,.16);background:#0C0A09;color:#FFE8D9;font-size:13px}" \
+                  "details>summary::-webkit-details-marker{display:none}details[open]>summary{border-color:rgba(255,157,107,.6);margin-bottom:10px}" \
+                  "details.formularz{margin:8px 0 16px}details.narzedzie{margin:10px 0;background:#14100D;" \
+                  "border:1px solid rgba(255,240,230,.09);border-radius:14px;padding:10px 14px}" \
+                  "details.narzedzie>summary{border:0;background:none;padding:2px 0;font-size:16px;color:#FFF8F3}" \
+                  "td details.akcje>summary{padding:4px 12px}" \
+                  ".strona dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 14px;margin:6px 0}" \
+                  ".strona dt{color:#A3948B;font-weight:400}.strona dd{margin:0;color:#FFE8D9}" \
+                  ".strona ul{padding-left:18px}.strona li{margin:4px 0}}"
     strona = (f"<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>"
               f"<meta name='viewport' content='width=device-width,initial-scale=1'>"
               f"<title>Lilit · coordinator dashboard (browser version)</title><style>{css}</style></head>"
