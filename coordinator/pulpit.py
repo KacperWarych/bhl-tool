@@ -231,3 +231,49 @@ def dashboard_page(c, staff: str, page) -> str:
   </div>
 </div>"""
     return page("Coordinator dashboard", body, c)
+
+
+# Simpler screens: forms collapse behind one button, so long pages show the data first.
+# Applied by web.page() to every screen (print views do not use page()); the logic and
+# the form fields stay exactly the same.
+SIMPLE_STYLE = """@media screen{
+details>summary{cursor:pointer;list-style:none;display:inline-block;padding:6px 14px;border-radius:999px;
+border:1px solid var(--linia-mocna);background:var(--panel);color:var(--cieply);font-size:13px}
+details>summary::-webkit-details-marker{display:none}
+details[open]>summary{border-color:rgba(255,157,107,.6);margin-bottom:10px}
+details.formularz{margin:8px 0 16px}
+td details.akcje>summary{padding:4px 12px}
+details.narzedzie{margin:10px 0;background:var(--karta);border:1px solid var(--linia);border-radius:14px;padding:10px 14px}
+details.narzedzie>summary{border:0;background:none;padding:2px 0;font-size:16px;color:var(--krem)}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 14px;margin:6px 0}
+dt{color:var(--tekst);font-weight:400}dd{margin:0;color:var(--cieply)}
+}"""
+
+# Pages whose form is the point of the page stay open.
+OPEN_FORMS = {"Coordinator chat", "Procedures", "Lilit check-in", "Voice and announcements", "Point sync"}
+
+
+def simplify(title: str, body: str) -> str:
+    import re
+
+    def cell(m):
+        if "<form" not in m.group(2):
+            return m.group(0)
+        return m.group(1) + "<details class='akcje'><summary>Actions</summary>" + m.group(2) + "</details></td>"
+    body = re.sub(r"(<td[^>]*>)(.*?)</td>", cell, body, flags=re.S)
+    if title == "Coordinator chat":  # tool results collapsed; the last one (usually the proposal) stays open
+        count = body.count("<section><h2>")
+        for i in range(count):
+            body = body.replace("<section><h2>", "<details class='narzedzie'%s><summary>" % (" open" if i == count - 1 else ""), 1)
+        body = re.sub(r"(<details class='narzedzie'[^>]*><summary>)(.*?)</h2>", r"\1\2</summary>", body, flags=re.S)
+        body = body.replace("</section>", "</details>")
+    if title in OPEN_FORMS:
+        return body
+
+    def form(m):
+        buttons = re.findall(r"<button[^>]*>(.*?)</button>", m.group(0), re.S)
+        label = re.sub(r"<[^>]+>", "", buttons[-1]).strip() if buttons else "Form"
+        return f"<details class='formularz'><summary>{label}</summary>{m.group(0)}</details>"
+    parts = re.split(r"(<details class='akcje'>.*?</details>)", body, flags=re.S)
+    return "".join(p if p.startswith("<details") else re.sub(r"<form .*?</form>", form, p, flags=re.S)
+                   for p in parts)

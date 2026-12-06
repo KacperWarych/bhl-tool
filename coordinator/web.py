@@ -22,7 +22,7 @@ from .safety import ExcludedTaskError
 from .pairs import needs_pair
 from .needs import CATEGORIES, HEALTH_LEVELS, VISIT_RESULTS
 from .service import Coordinator, CoordinatorError
-from .pulpit import SCREEN_STYLE, dashboard_page
+from .pulpit import SCREEN_STYLE, SIMPLE_STYLE, dashboard_page, simplify
 
 STYLE = """body{font-family:system-ui,sans-serif;max-width:1000px;margin:1em auto;padding:0 1em}
 table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:4px;text-align:left;vertical-align:top}
@@ -36,7 +36,7 @@ td,th{border:1px solid #000}th{font-weight:bold;border-bottom:2px solid #000}
 .err{border:2px solid #000;font-weight:bold}.ok,.box{border:1px solid #000}a{text-decoration:none}
 tr,.box{page-break-inside:avoid}h1,h2{page-break-after:avoid}.write{height:2.2em}}"""
 # Lilit colours on screen only (coordinator/pulpit.py); print rules below stay untouched.
-STYLE = STYLE.replace('@media print', SCREEN_STYLE + '\n@media print', 1)
+STYLE = STYLE.replace('@media print', SCREEN_STYLE + SIMPLE_STYLE + '\n@media print', 1)
 # Ticket 14: every page prints in black and white. Nothing relies on colour alone:
 # alerts carry a heavy border and bold text, and write-in cells stay empty and tall.
 
@@ -60,10 +60,12 @@ def page(title: str, body: str, c: Coordinator = None, error: str = "") -> str:
     return (f"<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>{_e(title)}</title>"
             f"<style>{STYLE}</style></head><body><nav><strong>Lilit · coordinator</strong> {point} "
             "<a href='/'>Dashboard</a><a href='/tasks'>Tasks</a><a href='/queue'>Queue</a><a href='/volunteers'>Volunteers</a><a href='/lilit'>Lilit check-in</a><a href='/needs'>Needs registry</a><a href='/agent'>Coordinator chat</a><a href='/procedures'>Procedures</a><a href='/fuel'>Fuel ledger</a><a href='/voice'>Voice and announcements</a><a href='/sync'>Point sync</a><a href='/paper'>Paper fallback</a><a href='/audit'>Audit log</a>"
-            f"</nav><h1>{_e(title)}</h1>{err}{alert_html}{body}</body></html>")
+            f"</nav><h1>{_e(title)}</h1>{err}{alert_html}{simplify(title, body)}</body></html>")
 
 
 def staff_field(staff: str) -> str:
+    if staff:  # name already given on this laptop: keep it for the audit log, do not ask again on every row
+        return f"<input type='hidden' name='actor' value='{_e(staff)}'>"
     return (f"<p><label>Your name (staff, recorded in the audit log) "
             f"<input name='actor' required value='{_e(staff)}'></label></p>")
 

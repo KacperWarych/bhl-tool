@@ -67,38 +67,10 @@ def main() -> int:
         if status.startswith("200"):
             strony[link] = html
 
-    def zwin_formularze(html):
-        """Mniej tekstu: formularze zwinięte pod jednym przyciskiem, bez powtarzanego pola z imieniem."""
-        html = re.sub(r"<p><label>Your name \(staff, recorded in the audit log\) <input name='actor'[^>]*></label></p>",
-                      "", html)
-
-        def komorka(m):
-            return (m.group(1) + "<details class='akcje'><summary>Actions</summary>" + m.group(2) + "</details></td>"
-                    if "<form" in m.group(2) else m.group(0))
-        html = re.sub(r"(<td[^>]*>)(.*?)</td>", komorka, html, flags=re.S)
-
-        def formularz(m):
-            przycisk = re.findall(r"<button[^>]*>(.*?)</button>", m.group(0), re.S)
-            napis = re.sub(r"<[^>]+>", "", przycisk[-1]).strip() if przycisk else "Form"
-            return f"<details class='formularz'><summary>{napis}</summary>{m.group(0)}</details>"
-        czesci = re.split(r"(<details class='akcje'>.*?</details>)", html, flags=re.S)
-        return "".join(c if c.startswith("<details") else re.sub(r"<form .*?</form>", formularz, c, flags=re.S)
-                       for c in czesci)
-
     def tresc(html, sciezka=""):
         body = html.split("<body>", 1)[1].rsplit("</body>", 1)[0]
         body = re.sub(r"<nav>.*?</nav>", "", body, count=1, flags=re.S)
-        if sciezka == "/agent":  # wyniki narzędzi zwinięte, ostatni (propozycja) otwarty
-            sekcje = body.count("<section><h2>")
-            for i in range(sekcje):
-                otwarte = " open" if i == sekcje - 1 else ""
-                body = body.replace("<section><h2>", f"<details class='narzedzie'{otwarte}><summary>", 1)
-            body = re.sub(r"(<details class='narzedzie'[^>]*><summary>)(.*?)</h2>", r"\1\2</summary>", body, flags=re.S)
-            body = body.replace("</section>", "</details>")
-            return body
-        if sciezka in PYTANIA:
-            return body
-        return zwin_formularze(body)
+        return body  # formularze i wyniki agenta zwija już sam panel (coordinator/pulpit.py: simplify)
 
     nav = re.search(r"<nav>.*?</nav>", strony["/"], re.S).group(0)
     sekcje = "".join(f"<section class='strona' data-p='{p}' hidden>{tresc(h, p)}</section>" for p, h in strony.items())
