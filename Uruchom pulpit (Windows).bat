@@ -14,7 +14,7 @@ if not defined PY (
   echo i zaznacz "Add python.exe to PATH". Potem kliknij ten plik jeszcze raz.
   echo.
   echo Na razie otwieram statyczny podglad pulpitu, bez serwera.
-  if exist "praca Bartek L\pulpit_podglad.html" start "" "praca Bartek L\pulpit_podglad.html"
+  if exist "Lilit-dashboard.html" start "" "Lilit-dashboard.html"
   pause
   exit /b 1
 )

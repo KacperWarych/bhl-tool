@@ -57,9 +57,9 @@ def page(title: str, body: str, c: Coordinator = None, error: str = "") -> str:
                          f"{_e(a['task_id'])} — {_e(a['recipient'])}. "
                          "Staff must relay by radio or phone.</p>" for a in alerts)
     err = f'<p class="err" role="alert">{_e(error)}</p>' if error else ""
-    return (f"<!doctype html><html lang='pl'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>{_e(title)}</title>"
-            f"<style>{STYLE}</style></head><body><nav><strong>Lilit · koordynator</strong> {point} "
-            "<a href='/'>Pulpit</a><a href='/tasks'>Zadania</a><a href='/queue'>Kolejka</a><a href='/volunteers'>Wolontariusze</a><a href='/lilit'>Check-in Lilit</a><a href='/needs'>Rejestr potrzeb</a><a href='/agent'>Agent</a><a href='/procedures'>Procedury</a><a href='/fuel'>Paliwo</a><a href='/voice'>Głos i komunikaty</a><a href='/sync'>Synchronizacja</a><a href='/paper'>Wydruki</a><a href='/audit'>Dziennik</a>"
+    return (f"<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>{_e(title)}</title>"
+            f"<style>{STYLE}</style></head><body><nav><strong>Lilit · coordinator</strong> {point} "
+            "<a href='/'>Dashboard</a><a href='/tasks'>Tasks</a><a href='/queue'>Queue</a><a href='/volunteers'>Volunteers</a><a href='/lilit'>Lilit check-in</a><a href='/needs'>Needs registry</a><a href='/agent'>Coordinator chat</a><a href='/procedures'>Procedures</a><a href='/fuel'>Fuel ledger</a><a href='/voice'>Voice and announcements</a><a href='/sync'>Point sync</a><a href='/paper'>Paper fallback</a><a href='/audit'>Audit log</a>"
             f"</nav><h1>{_e(title)}</h1>{err}{alert_html}{body}</body></html>")
 
 

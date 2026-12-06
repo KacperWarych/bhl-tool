@@ -1,4 +1,82 @@
- #BHL Crisis Agent
+# Lilit: koordynator wolontariuszy na blackout (BHL 2026)
+
+Offline’owy koordynator wolontariuszy dla punktu pomocy w czasie długiego blackoutu.
+Lokalny model (Qwen 3.5 4B przez Ollamę) i reguły w kodzie proponują, kto ma pójść do jakiego zadania;
+koordynator zatwierdza każdy przydział. Działa na zwykłym laptopie, bez internetu, z agentem ACP
+dla JetBrains AI Chat. Do tego apka Lilit na iPhone’a do zapisu wolontariuszy i karty z kodem QR.
+
+## 1. Najszybciej: wersja w przeglądarce (bez instalacji)
+
+**Pobierz i otwórz plik [`Lilit-dashboard.html`](Lilit-dashboard.html)** (na GitHubie: przycisk
+„Download raw file”, potem dwuklik). Otwiera się w każdej przeglądarce na Windowsie, Macu i Linuksie,
+bez Pythona, serwera i internetu.
+
+To zdjęcie działającego panelu na fikcyjnych danych: zakładki (pulpit, kolejka, zadania, rejestr potrzeb,
+check-in Lilit, agent, procedury, paliwo, wydruki, dziennik) działają, formularze są wyłączone.
+To na razie najszybszy sposób, żeby zobaczyć projekt. Pełne działanie jest w aplikacji na komputer (punkt 2).
+
+## 2. Pełna aplikacja na komputer (koordynator punktu)
+
+Wszystko działa w niej naprawdę: przyjmowanie zapisów z Lilit, check-in z kodu QR, propozycje
+i zatwierdzanie przydziałów, rejestr potrzeb z eskalacjami, procedury z cytatami, dziennik zdarzeń.
+Potrzebny tylko Python 3.9+, bez instalowania pakietów i bez internetu.
+
+**Dwuklik:**
+- **Windows:** `Uruchom pulpit (Windows).bat`
+- **Mac:** `Uruchom pulpit (Mac).command` (jeśli macOS zablokuje plik: prawy przycisk → Otwórz → Otwórz)
+
+Skrypt sam szuka Pythona. Jeśli go nie ma, mówi, skąd go pobrać (python.org; na Windowsie zaznacz
+„Add python.exe to PATH”), i otwiera wersję w przeglądarce. Okno terminala zostaw otwarte, dopóki
+korzystasz z panelu.
+
+**Albo z terminala:**
+
+```bash
+git clone https://github.com/KacperWarych/bhl-tool.git
+cd bhl-tool
+python3 start.py
+```
+
+Na Windowsie zamiast `python3` wpisz `py`. Bez gita: na GitHubie Code → Download ZIP, rozpakuj i w tym
+folderze uruchom `py start.py` (Windows) albo `python3 start.py` (Mac/Linux).
+
+`start.py` tworzy bazę pokazową `data/pokaz.sqlite` z fikcyjnymi danymi (4 wolontariuszy, 5 zadań,
+5 osób w rejestrze potrzeb, w tym jedna bez wizyty od ponad 24 h, i jeden zapis z apki Lilit),
+uruchamia panel na `http://127.0.0.1:8765/` i otwiera przeglądarkę. Panel słucha tylko na tym komputerze.
+
+- `--zostaw`: nie twórz bazy od nowa; `--telefony`: przyjmuj zapisy z apki Lilit (port 8000 w sieci punktu);
+  `--port 9000`: inny port (zajęty port skrypt i tak omija sam).
+- Lokalny model: `ollama pull qwen3.5:4b`, potem `BHL_LLM=on python3 start.py`. Gdy model nie odpowie,
+  przejmują reguły w kodzie.
+- Agent dla JetBrains AI Chat (ACP po stdio, `~/.jetbrains/acp.json`): sekcja „ACP agent (JetBrains AI Chat)” niżej.
+- Odświeżenie wersji w przeglądarce po zmianach w panelu: `python3 scripts/zbuduj_podglad.py`.
+
+## 3. Apka Lilit na iPhone’a (dla wolontariuszy)
+
+Zapis przed kryzysem, karta z kodem QR do check-inu w punkcie i mapa offline (punkty pomocy, 7501 schronień
+PSP, szpitale). Kod i instrukcja: [`praca Bartek L/ios/README.md`](praca%20Bartek%20L/ios/README.md).
+Kompiluje się automatycznie w GitHub Actions na macOS. Do zbudowania na telefonie potrzebny jest Mac z Xcode;
+do obejrzenia projektu apka nie jest potrzebna.
+
+## Zbiory danych
+
+Wszystko działa na danych zapisanych lokalnie w repozytorium. Nic nie jest pobierane w trakcie działania.
+
+| Dane | Skąd | Licencja | Gdzie |
+|---|---|---|---|
+| Katalog 35 zadań dla wolontariuszy i rejestr problemów (K/W/S/N) | *Scenariusz długotrwałego blackoutu w Polsce*, sekcje G, H, I (opis w `spec.md`) | materiał zadania | `coordinator/catalog.py`, `spec.md` |
+| Punkty schronienia (7501) | Komenda Główna PSP, „Punkty schronienia w Polsce”, dane.gov.pl/pl/dataset/28058, pobrane 5.12.2026 | CC BY 4.0 | `praca Bartek L/shared/mapa/schrony_warszawa.json` |
+| Szpitale w Warszawie (45) | OpenStreetMap (amenity=hospital), © współtwórcy OpenStreetMap, pobrane 5.12.2026 | ODbL 1.0 | `praca Bartek L/shared/mapa/szpitale_warszawa.json` |
+| Słownik umiejętności (26 pozycji, synonimy PL/EN/UA) | opracowanie własne zespołu | jak repozytorium | `praca Bartek L/shared/skills_catalog.json`, `coordinator/skills_catalog_pl.json` |
+| Procedury punktu (z cytowaniem fragmentów) | ćwiczeniowe, napisane na podstawie scenariusza | jak repozytorium | `fixtures/procedures/` |
+| Wolontariusze, zadania, osoby potrzebujące pomocy | **fikcyjne**, do pokazu i testów | jak repozytorium | `fixtures/demo_point.json`, `start.py` |
+| Benchmark modeli (25 fraz, 3 CV, 6 scenariuszy przydziału) | opracowanie własne, wyniki z 5.12.2026 | jak repozytorium | `praca Bartek L/benchmark/` |
+| Model językowy qwen3.5:4b | Ollama (Alibaba Qwen) | Apache 2.0 | pobierany raz: `ollama pull qwen3.5:4b` |
+
+Żadne prawdziwe dane osobowe nie są w repozytorium. Rejestr osób potrzebujących pomocy istnieje
+tylko w bazie SQLite na laptopie koordynatora (`data/`, poza gitem).
+
+## Coordinator: technical details
 
 Offline volunteer coordinator for one blackout aid point (see `spec.md`).
 The coordinator **proposes** volunteers for a task; a named staff member
@@ -23,55 +101,6 @@ Implemented so far (tickets in `.scratch/volunteer-coordinator/issues/`):
 - 15: tabletop simulation (synthetic city, model off and on a battery budget), metrics, worked examples 1–6 as tests, scale report and staff-adopted check intervals
 - 16: Lilit phone sign-ups and QR check-in, Ollama as the default local model, ACP agent for JetBrains AI Chat
 
-## Szybki start: pokaz dla sprawdzających (1 polecenie)
-
-**Najprościej, dwuklikiem:**
-- **Mac:** `Uruchom pulpit (Mac).command`. Jeśli macOS zablokuje plik: prawy przycisk → Otwórz → Otwórz.
-- **Windows:** `Uruchom pulpit (Windows).bat`.
-
-Skrypt sam szuka Pythona 3.9+. Jeśli go nie ma, mówi, skąd go pobrać (python.org, około 45 MB, bez Xcode),
-i otwiera wersję w przeglądarce (`praca Bartek L/pulpit_podglad.html`: działające zakładki na fikcyjnych
-danych, bez Pythona i serwera; odświeżenie: `python3 scripts/zbuduj_podglad.py`). Okno terminala musi zostać
-otwarte, dopóki korzystasz z panelu.
-
-**Z terminala:** potrzebny tylko Python 3.9+ (bez instalowania pakietów, bez internetu, bez konta w chmurze):
-
-```bash
-git clone https://github.com/KacperWarych/bhl-tool.git && cd bhl-tool
-python3 start.py
-```
-
-Skrypt tworzy bazę pokazową `data/pokaz.sqlite` z fikcyjnymi danymi (4 wolontariuszy, 5 zadań,
-5 osób w rejestrze potrzeb, w tym jedna bez wizyty od ponad 24 h, oraz jeden zapis z apki Lilit),
-uruchamia panel na `http://127.0.0.1:8765/` i otwiera przeglądarkę. Panel słucha tylko na tym
-komputerze. Strona główna to **Pulpit koordynatora**: pilne sprawy, kolejka zadań z uzasadnieniem,
-rejestr potrzeb z punktacją, zapisy z Lilit i stan lokalnego modelu.
-
-- `python3 start.py --zostaw`: nie twórz bazy od nowa (kontynuuj pokaz).
-- `python3 start.py --telefony`: przyjmuj też zapisy z apki Lilit (port 8000 w sieci punktu).
-- Lokalny model jest opcjonalny. Bez niego kolejkę układają reguły. Z modelem:
-  `ollama pull qwen3.5:4b`, potem `BHL_LLM=on python3 start.py`.
-- Agent dla JetBrains AI Chat (ACP po stdio): sekcja „ACP agent (JetBrains AI Chat)” niżej.
-- Na Windowsie: `py start.py`.
-- Port 8765 zajęty (np. poprzedni pokaz dalej działa)? Skrypt sam weźmie następny wolny i poda adres.
-
-## Zbiory danych
-
-Wszystko działa na danych zapisanych lokalnie w repozytorium. Nic nie jest pobierane w trakcie działania.
-
-| Dane | Skąd | Licencja | Gdzie |
-|---|---|---|---|
-| Katalog 35 zadań dla wolontariuszy i rejestr problemów (K/W/S/N) | *Scenariusz długotrwałego blackoutu w Polsce*, sekcje G, H, I (opis w `spec.md`) | materiał zadania | `coordinator/catalog.py`, `spec.md` |
-| Punkty schronienia (7501) | Komenda Główna PSP, „Punkty schronienia w Polsce”, dane.gov.pl/pl/dataset/28058, pobrane 5.12.2026 | CC BY 4.0 | `praca Bartek L/shared/mapa/schrony_warszawa.json` |
-| Szpitale w Warszawie (45) | OpenStreetMap (amenity=hospital), © współtwórcy OpenStreetMap, pobrane 5.12.2026 | ODbL 1.0 | `praca Bartek L/shared/mapa/szpitale_warszawa.json` |
-| Słownik umiejętności (26 pozycji, synonimy PL/EN/UA) | opracowanie własne zespołu | jak repozytorium | `praca Bartek L/shared/skills_catalog.json`, `coordinator/skills_catalog_pl.json` |
-| Procedury punktu (z cytowaniem fragmentów) | ćwiczeniowe, napisane na podstawie scenariusza | jak repozytorium | `fixtures/procedures/` |
-| Wolontariusze, zadania, osoby potrzebujące pomocy | **fikcyjne**, do pokazu i testów | jak repozytorium | `fixtures/demo_point.json`, `start.py` |
-| Benchmark modeli (25 fraz, 3 CV, 6 scenariuszy przydziału) | opracowanie własne, wyniki z 5.12.2026 | jak repozytorium | `praca Bartek L/benchmark/` |
-| Model językowy qwen3.5:4b | Ollama (Alibaba Qwen) | Apache 2.0 | pobierany raz: `ollama pull qwen3.5:4b` |
-
-Żadne prawdziwe dane osobowe nie są w repozytorium. Rejestr osób potrzebujących pomocy istnieje
-tylko w bazie SQLite na laptopie koordynatora (`data/`, poza gitem).
 
 ## Requirements
 

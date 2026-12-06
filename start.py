@@ -42,17 +42,17 @@ OBSLUGA = "demo-staff"
 # Fikcyjne osoby z rejestru potrzeb. Rejestr żyje tylko na laptopie koordynatora.
 POTRZEBUJACY = [
     # (imię, adres, kategoria, zdrowie, wiek, piętro, sam/sama, godzin od ostatniej wizyty)
-    ("Pani Halina (fikcyjna)", "Brzozowa 7/C, m. 41", "welfare_check", "dependent", 82, 8, True, 30),
-    ("Pan Józef (fikcyjny)", "Wrzosowa 12/A, m. 3", "warmth", "vulnerable", 77, 4, True, 6),
-    ("Rodzina Kowalskich, niemowlę (fikcyjna)", "Lipowa 3, m. 12", "food", "vulnerable", 31, 2, False, 3),
-    ("Pani Irena (fikcyjna)", "Brzozowa 9, m. 18", "care_support", "dependent", 69, 6, False, 10),
-    ("Pan Stefan (fikcyjny)", "Wrzosowa 14/B, m. 27", "water", "none", 74, 9, True, 2),
+    ("Halina (synthetic)", "Brzozowa 7/C, flat 41", "welfare_check", "dependent", 82, 8, True, 30),
+    ("Józef (synthetic)", "Wrzosowa 12/A, flat 3", "warmth", "vulnerable", 77, 4, True, 6),
+    ("Kowalski family, infant (synthetic)", "Lipowa 3, flat 12", "food", "vulnerable", 31, 2, False, 3),
+    ("Irena (synthetic)", "Brzozowa 9, flat 18", "care_support", "dependent", 69, 6, False, 10),
+    ("Stefan (synthetic)", "Wrzosowa 14/B, flat 27", "water", "none", 74, 9, True, 2),
 ]
 
 # Zgłoszenie, które przyszło z apki Lilit (ten sam JSON, który wysyła telefon).
 ZGLOSZENIE_LILIT = {
     "id": "6F1C2A3B-0000-4000-8000-00000000A001",
-    "imie": "Ola", "nazwisko": "Wiśniewska (fikcyjna)", "telefon": "600-000-010",
+    "imie": "Ola", "nazwisko": "Wiśniewska (synthetic)", "telefon": "600-000-010",
     "dzielnica": "Mokotów", "transport": "rower", "max_godzin_dziennie": 6,
     "moze_dzwigac": True, "moze_chodzic_po_schodach": True,
     "umiejetnosci_wpisane": "kurs pierwszej pomocy, prawko kat. B, znam ukraiński, robię na drutach",
@@ -84,7 +84,7 @@ def przygotuj_baze(zostaw: bool) -> None:
     global BAZA
     os.makedirs(os.path.dirname(BAZA), exist_ok=True)
     if os.path.exists(BAZA) and zostaw:
-        print(f"Zostawiam istniejącą bazę: {BAZA}")
+        print(f"Keeping the existing database: {BAZA}")
         return
     try:
         for koncowka in ("", "-wal", "-shm", "-journal"):
@@ -93,7 +93,7 @@ def przygotuj_baze(zostaw: bool) -> None:
     except OSError:
         # Windows nie usunie pliku, którego używa poprzedni, wciąż otwarty pokaz.
         BAZA = BAZA.replace(".sqlite", f"-{datetime.now():%H%M%S}.sqlite")
-    init_point(BAZA, "PA", "Punkt pomocy Brzozowa (pokaz)")
+    init_point(BAZA, "PA", "Brzozowa aid point (demo)")
     c = Coordinator.open(BAZA)
     try:
         seed_demo(c, FIXTURE)
@@ -107,10 +107,10 @@ def przygotuj_baze(zostaw: bool) -> None:
             # Bez modelu w tle: pokaz ma działać na każdym komputerze.
             c.receive_lilit_signup(ZGLOSZENIE_LILIT, reader=None)
         except CoordinatorError as e:
-            print(f"(pomijam przykładowe zgłoszenie z Lilit: {e})")
+            print(f"(skipping the sample Lilit sign-up: {e})")
     finally:
         c.conn.close()
-    print(f"Baza pokazowa gotowa: {BAZA} (wszystkie dane są fikcyjne)")
+    print(f"Demo database ready: {BAZA} (all data is synthetic)")
 
 
 def main() -> int:
@@ -127,19 +127,19 @@ def main() -> int:
     adres = f"http://127.0.0.1:{port}/"
     model = os.environ.get("BHL_LLM", "off").lower() == "on"
     print()
-    print(f"  Panel koordynatora: {adres}")
-    print(f"  Model językowy: {stan_modelu()['opis'] if model else 'wyłączony, działają reguły (BHL_LLM=on włącza)'}")
-    print("  Nie zamykaj tego okna, dopóki korzystasz z panelu. Zatrzymanie: Ctrl+C")
+    print(f"  Coordinator panel: {adres}")
+    print(f"  Language model: {stan_modelu()['opis'] if model else 'off, rules only (BHL_LLM=on enables Qwen via Ollama)'}")
+    print("  Keep this window open while you use the panel. Stop: Ctrl+C")
     print()
     if not a.bez_przegladarki:
         threading.Timer(1.5, lambda: webbrowser.open(adres)).start()
     try:
         serve(BAZA, "127.0.0.1", port, phone_api=a.telefony, skill_model=model)
     except CoordinatorError as e:
-        print(f"Błąd: {e}")
+        print(f"Error: {e}")
         return 1
     except KeyboardInterrupt:
-        print("\nZatrzymano.")
+        print("\nStopped.")
     return 0
 
 
@@ -148,5 +148,5 @@ if __name__ == "__main__":
         sys.exit(main())
     except Exception:
         traceback.print_exc()
-        print("\nCoś poszło nie tak (szczegóły wyżej). Zrób zrzut tego okna i wyślij zespołowi.")
+        print("\nSomething went wrong (details above). Take a screenshot of this window and send it to the team.")
         sys.exit(1)

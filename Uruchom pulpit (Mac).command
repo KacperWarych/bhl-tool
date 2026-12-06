@@ -3,7 +3,7 @@
 # Gdy macOS zablokuje plik: prawy przycisk > Otwórz > Otwórz.
 cd "$(dirname "$0")" || exit 1
 
-PODGLAD="praca Bartek L/pulpit_podglad.html"
+PODGLAD="Lilit-dashboard.html"
 
 zatrzymaj() {
   echo

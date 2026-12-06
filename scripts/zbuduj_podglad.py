@@ -21,7 +21,7 @@ from wsgiref.util import setup_testing_defaults
 
 KATALOG = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KATALOG)
-DOMYSLNY = os.path.join(KATALOG, "praca Bartek L", "pulpit_podglad.html")
+DOMYSLNY = os.path.join(KATALOG, "Lilit-dashboard.html")
 
 STRONY = ["/", "/queue", "/tasks", "/volunteers", "/lilit", "/needs", "/agent", "/procedures",
           "/fuel", "/paper", "/sync", "/voice", "/audit"]
@@ -89,9 +89,9 @@ def main() -> int:
         if i >= 0 and j >= 0:
             calosc = calosc[:j] + f"<input value='{pytanie}' name='question'" + calosc[j + len("<input name='question'"):]
 
-    baner = ("<p class='baner'>Wersja w przeglądarce: zdjęcie działającego panelu na fikcyjnych danych. "
-             "Zakładki działają, formularze są wyłączone. Pełny panel: <code>python3 start.py</code> "
-             "na laptopie koordynatora (bez internetu).</p>")
+    baner = ("<p class='baner'>Browser version: a snapshot of the running panel on synthetic data. "
+             "Tabs work, forms are disabled. Full panel: <code>python3 start.py</code> "
+             "on the coordinator laptop (offline).</p>")
     skrypt = """<script>
 function pokaz(){var p=(location.hash||'#/').slice(1);var jest=false;
 document.querySelectorAll('.strona').forEach(function(s){var t=s.getAttribute('data-p')===p;s.hidden=!t;if(t)jest=true;});
@@ -100,14 +100,14 @@ document.querySelectorAll('nav a').forEach(function(a){a.classList.toggle('tu',a
 window.scrollTo(0,0);}
 window.addEventListener('hashchange',pokaz);pokaz();
 document.querySelectorAll('form[data-pokaz]').forEach(function(f){f.addEventListener('submit',function(e){e.preventDefault();
-alert('To wersja do oglądania. Formularze działają w pełnym panelu: python3 start.py');});});
-document.querySelectorAll('[data-brak]').forEach(function(a){a.style.opacity='.55';a.title='Dostępne w pełnym panelu';});
+alert('View-only version. Forms work in the full panel: python3 start.py');});});
+document.querySelectorAll('[data-brak]').forEach(function(a){a.style.opacity='.55';a.title='Available in the full panel';});
 </script>"""
     css = STYLE + "\n.baner{margin:0 0 18px;padding:10px 16px;border-radius:12px;background:#1F140C;" \
                   "border:1px solid rgba(255,157,107,.3);color:#FFE8D9;font-size:14px}"
-    strona = (f"<!DOCTYPE html><html lang='pl'><head><meta charset='utf-8'>"
+    strona = (f"<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>"
               f"<meta name='viewport' content='width=device-width,initial-scale=1'>"
-              f"<title>Lilit · pulpit koordynatora (wersja w przeglądarce)</title><style>{css}</style></head>"
+              f"<title>Lilit · coordinator dashboard (browser version)</title><style>{css}</style></head>"
               f"<body>{baner}{calosc}{skrypt}</body></html>")
     with open(wyjscie, "w", encoding="utf-8") as f:
         f.write(strona)

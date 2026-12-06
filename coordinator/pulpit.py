@@ -1,9 +1,9 @@
-"""Pulpit koordynatora: strona główna panelu w kolorach Lilit.
+"""Coordinator dashboard: the panel's home page in Lilit colours.
 
-Jedna strona z tym, co koordynator musi widzieć od razu: pilne sprawy do przekazania
-służbom, kolejka zadań, rejestr potrzeb, zapisy z apki Lilit do dokończenia i stan
-lokalnego modelu. Tylko odczyt: każda decyzja zapada na swojej stronie i zostaje
-w dzienniku zdarzeń. Strona nie łączy się z siecią i nie pyta modelu.
+One screen with what the coordinator needs at a glance: cases to relay to the
+services, the task queue, the needs registry, Lilit sign-ups waiting for check-in
+and the local model state. Read-only: every decision is made on its own page and
+lands in the event log. The page makes no network calls and does not ask the model.
 """
 from __future__ import annotations
 
@@ -13,8 +13,8 @@ from html import escape
 
 from .catalog import CATALOG
 
-# Kolory i układ Lilit (te same co w apce, ios/WolontariuszApp/Motyw.swift).
-# Tylko na ekran: wydruki z ticketu 14 zostają czarno-białe.
+# Lilit colours and layout (same as the app, ios/WolontariuszApp/Motyw.swift).
+# Screen only: ticket 14 printouts stay black and white.
 SCREEN_STYLE = """@media screen{
 :root{--tlo:#0A0A0A;--panel:#0C0A09;--karta:#14100D;--braz:#3C2B20;--pomarancz:#EB670F;--pomarancz-jasny:#FF9D6B;
 --zielony:#22C55E;--czerwony:#F0614D;--krem:#FFF8F3;--cieply:#FFE8D9;--tekst:#A3948B;--wyciszony:#8A7D74;
@@ -76,11 +76,11 @@ background:var(--braz);border:1px solid rgba(255,157,107,.25);border-radius:999p
 .skroty a:hover{border-color:rgba(255,157,107,.6)}
 }"""
 
-STATUS = {'open': 'czeka', 'proposed': 'propozycja czeka na zgodę', 'assigned': 'przydzielone',
-          'in_progress': 'w terenie', 'done': 'zrobione', 'not_done': 'niezrobione', 'withdrawn': 'wycofane'}
-KATEGORIE = {'welfare_check': 'sprawdzenie, czy wszystko w porządku', 'water': 'woda', 'food': 'jedzenie',
-             'warmth': 'ciepło', 'transport': 'transport', 'care_support': 'opieka'}
-ZDROWIE = {'none': 'bez szczególnych potrzeb', 'vulnerable': 'wrażliwa', 'dependent': 'zależna od pomocy'}
+STATUS = {'open': 'waiting', 'proposed': 'proposal awaits approval', 'assigned': 'assigned',
+          'in_progress': 'in the field', 'done': 'done', 'not_done': 'not done', 'withdrawn': 'withdrawn'}
+KATEGORIE = {'welfare_check': 'welfare check', 'water': 'water', 'food': 'food',
+             'warmth': 'warmth', 'transport': 'transport', 'care_support': 'care support'}
+ZDROWIE = {'none': 'no special needs', 'vulnerable': 'vulnerable', 'dependent': 'dependent on help'}
 
 
 def _e(value) -> str:
@@ -89,49 +89,49 @@ def _e(value) -> str:
 
 def _godzina(iso) -> str:
     if not iso:
-        return "nigdy"
+        return "never"
     try:
         return datetime.fromisoformat(str(iso)).strftime("%d.%m %H:%M")
     except ValueError:
         return str(iso)
 
 
-# Waga problemu z rejestru scenariusza (spec.md, kolumna Problem): K > W > S > N.
-POZIOMY = {'K': 'K, krytyczna', 'W': 'W, wysoka', 'S': 'S, średnia', 'N': 'N, niska'}
-POWODY = {'unchecked >24h': 'bez wizyty od ponad 24 h', 'unknown check history': 'nie wiadomo, kiedy ktoś był',
-          'pair_broken': 'para wolontariuszy rozbita', 'pair_broken; near 24h unchecked': 'para rozbita, blisko 24 h bez wizyty',
-          'pair_broken; unknown route history': 'para rozbita, nieznana trasa'}
+# Problem severity from the scenario register (spec.md, Problem column): K > W > S > N.
+POZIOMY = {'K': 'K, critical', 'W': 'W, high', 'S': 'S, medium', 'N': 'N, low'}
+POWODY = {'unchecked >24h': 'not checked for over 24 h', 'unknown check history': 'no record of the last check',
+          'pair_broken': 'volunteer pair broken', 'pair_broken; near 24h unchecked': 'pair broken, close to 24 h unchecked',
+          'pair_broken; unknown route history': 'pair broken, route history unknown'}
 
 
 def _dlaczego(task, prio) -> str:
-    """Uzasadnienie kolejności po polsku (priority.py daje angielski opis do dziennika)."""
+    """Short queue explanation (priority.py keeps the full one for the log)."""
     termin = task['deadline'] if 'deadline' in task.keys() else None
     czesci = []
     if prio.get('urgent'):
-        czesci.append(f"termin w ciągu godziny ({_godzina(termin)})")
-    czesci.append('waga: ' + POZIOMY.get(prio.get('severity'), str(prio.get('severity'))))
+        czesci.append(f"deadline within 1 h ({_godzina(termin)})")
+    czesci.append('severity: ' + POZIOMY.get(prio.get('severity'), str(prio.get('severity'))))
     if termin and not prio.get('urgent'):
-        czesci.append('termin ' + _godzina(termin))
+        czesci.append('deadline ' + _godzina(termin))
     return '; '.join(czesci)
 
 
 def stan_modelu() -> dict:
-    """Co jest ustawione, bez łączenia się z modelem (strona ma być szybka i offline)."""
+    """What is configured, without contacting the model (the page stays fast and offline)."""
     if os.environ.get('BHL_LLM', 'off').lower() != 'on':
-        return {'wlaczony': False, 'opis': 'Wyłączony. Kandydatów układają same reguły.',
-                'jak': 'Włączenie: BHL_LLM=on i Ollama z modelem qwen3.5:4b na tym laptopie.'}
+        return {'wlaczony': False, 'opis': 'Off. Candidates are ranked by rules only.',
+                'jak': 'To enable: BHL_LLM=on and Ollama with qwen3.5:4b on this laptop.'}
     if os.environ.get('BHL_LLM_RUNTIME', '').lower() == 'llama.cpp' or (
             os.environ.get('BHL_LLM_MODEL') and not os.environ.get('BHL_LLM_RUNTIME')):
-        nazwa = os.path.basename(os.environ.get('BHL_LLM_MODEL', '')) or 'plik GGUF'
-        return {'wlaczony': True, 'opis': f'Włączony: {nazwa} (llama.cpp).',
-                'jak': 'Model tylko zmienia kolejność i uzasadnia. Reguły bezpieczeństwa zawsze sprawdza kod.'}
+        nazwa = os.path.basename(os.environ.get('BHL_LLM_MODEL', '')) or 'GGUF file'
+        return {'wlaczony': True, 'opis': f'On: {nazwa} (llama.cpp).',
+                'jak': 'The model only reorders and explains. Safety rules are always checked in code.'}
     nazwa = os.environ.get('BHL_OLLAMA_MODEL') or 'qwen3.5:4b'
-    return {'wlaczony': True, 'opis': f'Włączony: {nazwa} przez Ollamę na tym laptopie.',
-            'jak': 'Model tylko zmienia kolejność i uzasadnia. Gdy nie odpowie, wracają same reguły.'}
+    return {'wlaczony': True, 'opis': f'On: {nazwa} via Ollama on this laptop.',
+            'jak': 'The model only reorders and explains. If it does not answer, rules take over.'}
 
 
 def dashboard_page(c, staff: str, page) -> str:
-    """Strona główna. `page` to szablon z web.py (nawigacja, alerty, styl)."""
+    """Home page. `page` is the web.py template (nav, alerts, style)."""
     zadania = c.list_tasks()
     liczniki = {}
     for t in zadania:
@@ -143,25 +143,25 @@ def dashboard_page(c, staff: str, page) -> str:
     eskalacje = c.escalations()
     model = stan_modelu()
 
-    # Pilne: sprawy z rejestru potrzeb do przekazania służbom (alerty o spóźnionych
-    # wolontariuszach pokazuje już szablon strony, na górze każdego ekranu).
+    # Urgent: needs-registry cases to relay to the services (overdue-volunteer alerts
+    # are already shown by the page template at the top of every screen).
     pilne = ""
     if eskalacje:
         wiersze = "".join(
             f"<li><b>{_e(e.get('name') or e.get('need_id') or e.get('task_id') or '')}</b>"
             f"{', ' + _e(e.get('address')) if e.get('address') else ''}: {_e(POWODY.get(e.get('reason', ''), e.get('reason', '')))}</li>"
             for e in eskalacje[:6])
-        pilne = (f"<section class='pilne' role='alert'><h2>Do przekazania służbom: {len(eskalacje)}</h2>"
-                 f"<ul>{wiersze}</ul><p class='cicho'>Przekaż przez radio albo telefon, potem potwierdź w "
-                 f"<a href='/queue'>kolejce</a>. Aplikacja sama nic nie wysyła.</p></section>")
+        pilne = (f"<section class='pilne' role='alert'><h2>Relay to emergency services: {len(eskalacje)}</h2>"
+                 f"<ul>{wiersze}</ul><p class='cicho'>Relay by radio or phone, then confirm in the "
+                 f"<a href='/queue'>queue</a>. The app never sends anything itself.</p></section>")
 
     kafle = [
-        (len(kolejka), 'zadań czeka', 'otwarte i z propozycją', '/queue'),
-        (liczniki.get('proposed', 0), 'propozycji do zgody', 'zatwierdza człowiek', '/tasks'),
-        (liczniki.get('in_progress', 0), 'w terenie', 'wolontariusze poza punktem', '/tasks'),
-        (len(wolontariusze), 'wolontariuszy', 'w rejestrze punktu', '/volunteers'),
-        (len(zapisy), 'zapisów z Lilit', 'do dokończenia przy check-inie', '/lilit'),
-        (len(potrzeby), 'osób w rejestrze', 'potrzebujących pomocy', '/needs'),
+        (len(kolejka), 'tasks waiting', 'open or proposed', '/queue'),
+        (liczniki.get('proposed', 0), 'proposals to approve', 'a person accepts', '/tasks'),
+        (liczniki.get('in_progress', 0), 'in the field', 'volunteers out of the point', '/tasks'),
+        (len(wolontariusze), 'volunteers', 'registered at this point', '/volunteers'),
+        (len(zapisy), 'Lilit sign-ups', 'to complete at check-in', '/lilit'),
+        (len(potrzeby), 'people in registry', 'who need help', '/needs'),
     ]
     kafle_html = "".join(
         f"<a class='kafel' href='{href}'><span class='liczba'>{n}</span><span class='opis'>{_e(opis)}</span>"
@@ -175,65 +175,65 @@ def dashboard_page(c, staff: str, page) -> str:
             f"<td>{_e(STATUS.get(q['task']['status'], q['task']['status']))}</td>"
             f"<td class='punkty'>{q['age_minutes']} min</td></tr>"
             for q in kolejka[:7])
-        kolejka_html = (f"<table><tr><th>Zadanie</th><th>Co i dlaczego teraz</th><th>Stan</th><th>Czeka</th></tr>"
+        kolejka_html = (f"<table><tr><th>Task</th><th>What and why now</th><th>Status</th><th>Waiting</th></tr>"
                         f"{wiersze}</table>")
     else:
-        kolejka_html = "<p class='cicho'>Nic nie czeka. Nowe zadanie dodasz w <a href='/tasks'>Zadaniach</a>.</p>"
+        kolejka_html = "<p class='cicho'>Nothing is waiting. Add a task under <a href='/tasks'>Tasks</a>.</p>"
 
     if potrzeby:
         wiersze = "".join(
             f"<tr><td class='punkty'>{n['priority']}</td><td>{_e(n['name'])}<br>"
             f"<span class='cicho'>{_e(n['address'])}</span></td>"
             f"<td>{_e(KATEGORIE.get(n['category'], n['category']))}<br>"
-            f"<span class='cicho'>{_e(ZDROWIE.get(n['health'], n['health']))}, {_e(n['age'])} l., "
-            f"piętro {_e(n['floor'])}{', mieszka sam(a)' if n['living_alone'] else ''}</span></td>"
+            f"<span class='cicho'>{_e(ZDROWIE.get(n['health'], n['health']))}, age {_e(n['age'])}, "
+            f"floor {_e(n['floor'])}{', lives alone' if n['living_alone'] else ''}</span></td>"
             f"<td>{_e(_godzina(n['last_checked_at']))}</td></tr>"
             for n in potrzeby[:6])
-        potrzeby_html = (f"<table><tr><th>Punkty</th><th>Kto</th><th>Potrzeba</th><th>Ostatnia wizyta</th></tr>"
-                         f"{wiersze}</table><p class='cicho'>Punkty: zdrowie ×4, wiek 65–79 +1, 80+ +2, "
-                         f"piętro +1 (do 10), mieszka sam +3. To kolejność logistyczna, nie ocena medyczna.</p>")
+        potrzeby_html = (f"<table><tr><th>Score</th><th>Who</th><th>Need</th><th>Last check</th></tr>"
+                         f"{wiersze}</table><p class='cicho'>Score: health ×4, age 65–79 +1, 80+ +2, "
+                         f"floor +1 (up to 10), lives alone +3. Logistics order, not a medical assessment.</p>")
     else:
-        potrzeby_html = "<p class='cicho'>Rejestr jest pusty. Osoby dopisuje się w <a href='/needs'>Rejestrze potrzeb</a>.</p>"
+        potrzeby_html = "<p class='cicho'>The registry is empty. Add people under <a href='/needs'>Needs registry</a>.</p>"
 
     if zapisy:
         wiersze = "".join(
             f"<tr><td><a href='/lilit/{_e(z['lilit_id'])}'>{_e(z['profile'].get('name', z['lilit_id']))}</a>"
             f"<br><span class='cicho'>{_e(z['profile'].get('district') or '')}</span></td>"
-            f"<td>{len(z['profile'].get('skills', []))} rozpoznanych"
-            f"{', ' + str(len(z['profile'].get('unrecognised', []))) + ' do sprawdzenia' if z['profile'].get('unrecognised') else ''}</td></tr>"
+            f"<td>{len(z['profile'].get('skills', []))} recognised"
+            f"{', ' + str(len(z['profile'].get('unrecognised', []))) + ' to review' if z['profile'].get('unrecognised') else ''}</td></tr>"
             for z in zapisy[:5])
-        zapisy_html = (f"<table><tr><th>Z apki Lilit</th><th>Umiejętności</th></tr>{wiersze}</table>"
-                       f"<p class='cicho'>Zapis to jeszcze nie wolontariusz: dane uzupełnia obsługa przy check-inie, "
-                       f"a każda umiejętność czeka na sprawdzenie dokumentu.</p>")
+        zapisy_html = (f"<table><tr><th>From the Lilit app</th><th>Skills</th></tr>{wiersze}</table>"
+                       f"<p class='cicho'>A sign-up is not a volunteer yet: staff complete the record at check-in, "
+                       f"and every skill waits for a document check.</p>")
     else:
-        zapisy_html = "<p class='cicho'>Brak nowych zapisów z telefonów.</p>"
+        zapisy_html = "<p class='cicho'>No new sign-ups from phones.</p>"
 
     model_html = (f"<span class='chip {'zielony' if model['wlaczony'] else ''}'>"
-                  f"{'MODEL WŁĄCZONY' if model['wlaczony'] else 'SAME REGUŁY'}</span>"
+                  f"{'MODEL ON' if model['wlaczony'] else 'RULES ONLY'}</span>"
                   f"<p>{_e(model['opis'])}</p><p class='cicho'>{_e(model['jak'])}</p>")
 
-    teraz = c.clock().strftime("%d.%m.%Y, %H:%M")
+    teraz = c.clock().strftime("%Y-%m-%d %H:%M")
     body = f"""
 <div class='pulpit-naglowek'>
-  <div><span class='chip'>PUNKT POMOCY · BEZ INTERNETU</span>
+  <div><span class='chip'>AID POINT · OFFLINE</span>
   <p class='podtytul' style='margin-top:10px'>{_e(c.point_name)} · {_e(teraz)}</p></div>
-  <div class='skroty'><a href='/lilit'>Check-in z karty QR</a><a href='/agent'>Zapytaj agenta</a>
-  <a href='/procedures'>Procedury</a><a href='/paper'>Wydruki na brak prądu</a></div>
+  <div class='skroty'><a href='/lilit'>QR card check-in</a><a href='/agent'>Ask the agent</a>
+  <a href='/procedures'>Procedures</a><a href='/paper'>Paper fallback</a></div>
 </div>
 {pilne}
 <div class='kafle'>{kafle_html}</div>
 <div class='siatka'>
   <div>
-    <section class='karta'><span class='etykieta'>Kolejka</span><h2>Co zrobić najpierw</h2>{kolejka_html}</section>
-    <section class='karta'><span class='etykieta'>Rejestr potrzeb</span><h2>Kto potrzebuje pomocy najbardziej</h2>{potrzeby_html}</section>
+    <section class='karta'><span class='etykieta'>Queue</span><h2>What to do first</h2>{kolejka_html}</section>
+    <section class='karta'><span class='etykieta'>Needs registry</span><h2>Who needs help most</h2>{potrzeby_html}</section>
   </div>
   <div>
-    <section class='karta'><span class='etykieta'>Lokalny model</span><h2>Stan modelu</h2>{model_html}</section>
-    <section class='karta'><span class='etykieta'>Apka Lilit</span><h2>Zapisy do dokończenia</h2>{zapisy_html}</section>
-    <section class='karta'><span class='etykieta'>Zasada</span><h2>Agent proponuje, człowiek decyduje</h2>
-    <p class='cicho'>Kod odrzuca osoby bez sprawdzonych kwalifikacji, zajęte, zmęczone albo bez pary po zmroku.
-    Z reszty reguły (i opcjonalnie model) układają kolejkę. Przydział zapisuje się dopiero po zgodzie
-    koordynatora, z jego imieniem w dzienniku.</p></section>
+    <section class='karta'><span class='etykieta'>Local model</span><h2>Model status</h2>{model_html}</section>
+    <section class='karta'><span class='etykieta'>Lilit app</span><h2>Sign-ups to complete</h2>{zapisy_html}</section>
+    <section class='karta'><span class='etykieta'>Principle</span><h2>The agent proposes, a person decides</h2>
+    <p class='cicho'>Code rejects people without verified skills, busy, fatigued or without a pair after dark.
+    Rules and the local model rank the rest. An assignment is recorded only after the coordinator
+    accepts it, under their name in the log.</p></section>
   </div>
 </div>"""
-    return page("Pulpit koordynatora", body, c)
+    return page("Coordinator dashboard", body, c)

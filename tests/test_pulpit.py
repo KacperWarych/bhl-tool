@@ -29,12 +29,12 @@ class PulpitTest(PointTestCase):
                            street='Brzozowa', building='7', stairwell='C')
         status, _, html = self.request('GET', '/')
         self.assertTrue(status.startswith('200'), status)
-        self.assertIn('Pulpit koordynatora', html)
-        self.assertIn('Agent proponuje, człowiek decyduje', html)
+        self.assertIn('Coordinator dashboard', html)
+        self.assertIn('The agent proposes, a person decides', html)
         self.assertIn('Pani &lt;b&gt;H&lt;/b&gt;', html)  # escaped
         self.assertNotIn('<b>H</b>', html)
-        self.assertIn("<a href='/'>Pulpit</a>", html)
-        self.assertIn('waga:', html)  # queue row explained in Polish
+        self.assertIn("<a href='/'>Dashboard</a>", html)
+        self.assertIn('severity:', html)  # queue row explained in Polish
 
     def test_lilit_colours_are_screen_only(self):
         screen, _, printed = STYLE.partition('@media print')
