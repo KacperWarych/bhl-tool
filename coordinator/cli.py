@@ -107,6 +107,8 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser('ask', help='offline coordinator chat; tool results only, no assignment authority')
     s.add_argument('question')
     s.add_argument('--as', dest='actor', required=True)
+    s = sub.add_parser('acp', help='Agent Client Protocol over stdio (JetBrains AI Chat); acceptances need permission')
+    s.add_argument('--as', dest='actor', required=True, help='staff name recorded for every action')
     s = sub.add_parser('voice-intake', help='prepare a Polish voice draft; confirm separately in the web form')
     s.add_argument('--as', dest='actor', required=True)
     source = s.add_mutually_exclusive_group(required=True)
@@ -567,6 +569,10 @@ def run(argv: Optional[List[str]] = None) -> int:
                       f"{e['entity_id']} {json.dumps(e['payload'], ensure_ascii=False)}")
         elif args.cmd == "seed-demo":
             seed_demo(c, args.fixture)
+        elif args.cmd == "acp":
+            from .acp import serve_stdio
+            c.conn.close()
+            serve_stdio(args.db, args.actor)
         elif args.cmd == "serve":
             from .web import serve
             c.conn.close()
