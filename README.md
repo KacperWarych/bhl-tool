@@ -1,8 +1,9 @@
 # Lilit: koordynator wolontariuszy na blackout (BHL 2026)
 
-Offline’owy koordynator wolontariuszy dla punktu pomocy w czasie długiego blackoutu.
-Lokalny model (Qwen 3.5 4B przez Ollamę) i reguły w kodzie proponują, kto ma pójść do jakiego zadania;
-koordynator zatwierdza każdy przydział. Działa na zwykłym laptopie, bez internetu, z agentem ACP
+Offline’owy agent AI koordynujący wolontariuszy w punkcie pomocy w czasie długiego blackoutu.
+Lokalny model Qwen 3.5 4B (Ollama, bez internetu) układa i uzasadnia propozycje przydziałów, czyta
+umiejętności z zapisów i sam wybiera narzędzia agenta (tool calling); twarde reguły bezpieczeństwa
+pilnuje kod, a koordynator zatwierdza każdy przydział. Działa na zwykłym laptopie, bez internetu, z agentem ACP
 dla JetBrains AI Chat. Do tego apka Lilit na iPhone’a do zapisu wolontariuszy i karty z kodem QR.
 
 ## 1. Najszybciej: wersja w przeglądarce (bez instalacji)
@@ -47,11 +48,12 @@ uruchamia panel na `http://127.0.0.1:8765/` i otwiera przeglądarkę. Panel słu
 
 - `--zostaw`: nie twórz bazy od nowa; `--telefony`: przyjmuj zapisy z apki Lilit (port 8000 w sieci punktu);
   `--port 9000`: inny port (zajęty port skrypt i tak omija sam).
-- Lokalny model: `python3 start.py --model` (instrukcja niżej). Bez niego wszystko działa na regułach w kodzie.
+- Lokalny model jest **domyślnie włączony** (instrukcja niżej). Bez Ollamy panel rusza awaryjnie na regułach
+  i wypisuje, co doinstalować. `--bez-modelu` wyłącza AI.
 - Agent dla JetBrains AI Chat (ACP po stdio, `~/.jetbrains/acp.json`): sekcja „ACP agent (JetBrains AI Chat)” niżej.
 - Odświeżenie wersji w przeglądarce po zmianach w panelu: `python3 scripts/zbuduj_podglad.py`.
 
-### Lokalny model (Ollama + Qwen 3.5 4B), opcjonalnie
+### Lokalny model (Ollama + Qwen 3.5 4B): serce projektu
 
 Model nie jest w repozytorium: waży około 3,4 GB, a Ollama to osobny program. Pobiera się je raz,
 z internetem, a potem działają bez sieci. Wystarczy laptop z 8 GB RAM, karta graficzna nie jest potrzebna.
@@ -66,18 +68,19 @@ z internetem, a potem działają bez sieci. Wystarczy laptop z 8 GB RAM, karta g
    ollama pull qwen3.5:4b
    ```
 
-3. Uruchom panel z modelem:
+3. Uruchom panel (model włącza się sam):
 
    ```bash
-   python3 start.py --model
+   python3 start.py
    ```
 
-   (Windows: `py start.py --model`.) Skrypt sprawdza, czy Ollama odpowiada na tym komputerze
+   (Windows: `py start.py`, albo dwuklik na `Uruchom pulpit (Windows).bat`.) Skrypt sprawdza, czy Ollama odpowiada na tym komputerze
    (`127.0.0.1:11434`) i czy model jest pobrany. Jeśli czegoś brakuje, mówi, co wpisać, i uruchamia panel
-   na samych regułach. Na pulpicie, w karcie „Model status”, widać **MODEL ON** albo **RULES ONLY**.
+   na samych regułach. Na pulpicie, w karcie „Model status”, widać **AI ON** albo czerwone **AI OFF · FALLBACK**.
 
-Co robi model: układa kolejność kandydatów, którzy przeszli twarde reguły, i uzasadnia wybór, a przy zapisach
-z Lilit rozpoznaje umiejętności, których nie zna słownik. Bezpieczeństwa (kwalifikacje, zmęczenie, para
+Co robi model: układa kolejność kandydatów, którzy przeszli twarde reguły, i uzasadnia wybór; przy zapisach
+z Lilit rozpoznaje umiejętności, których nie zna słownik; w agencie ACP (JetBrains AI Chat) sam wybiera
+narzędzia i odpowiada z podaniem źródeł (ticket 17). Bezpieczeństwa (kwalifikacje, zmęczenie, para
 po zmroku) zawsze pilnuje kod, a przydział zatwierdza człowiek. Gdy model nie odpowie, przejmują reguły.
 Inny model (np. Bielik): `BHL_OLLAMA_MODEL=SpeakLeash/bielik-11b-v3.1-instruct:Q4_K_M` (potrzebne 16 GB RAM).
 

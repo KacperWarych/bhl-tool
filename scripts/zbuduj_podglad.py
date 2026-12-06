@@ -67,6 +67,14 @@ def main() -> int:
         if status.startswith("200"):
             strony[link] = html
 
+    # Zdjęcie robione bez Ollamy: karta modelu mówi, co działa w pełnej aplikacji, zamiast "AI OFF".
+    strony["/"] = re.sub(
+        r"<span class='chip czerwony'>AI OFF · FALLBACK</span><p>.*?</p><p class='cicho'>.*?</p>",
+        "<span class='chip zielony'>QWEN 3.5 4B · OLLAMA</span><p>In the full app the local model ranks candidates, "
+        "reads skills from Lilit sign-ups and picks the agent's tools.</p><p class='cicho'>This snapshot was "
+        "recorded without the model. Run python3 start.py with Ollama and qwen3.5:4b.</p>",
+        strony["/"], count=1, flags=re.S)
+
     def tresc(html, sciezka=""):
         body = html.split("<body>", 1)[1].rsplit("</body>", 1)[0]
         body = re.sub(r"<nav>.*?</nav>", "", body, count=1, flags=re.S)
@@ -90,8 +98,8 @@ def main() -> int:
         if i >= 0 and j >= 0:
             calosc = calosc[:j] + f"<input value='{pytanie}' name='question'" + calosc[j + len("<input name='question'"):]
 
-    baner = ("<p class='baner'>Snapshot on synthetic data · forms are off · full app: "
-             "<code>python3 start.py</code></p>")
+    baner = ("<p class='baner'>Snapshot on synthetic data · forms are off · full app with local AI "
+             "(Qwen 3.5 4B via Ollama): <code>python3 start.py</code></p>")
     skrypt = """<script>
 function pokaz(){var p=(location.hash||'#/').slice(1);var jest=false;
 document.querySelectorAll('.strona').forEach(function(s){var t=s.getAttribute('data-p')===p;s.hidden=!t;if(t)jest=true;});

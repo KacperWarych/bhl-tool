@@ -118,8 +118,8 @@ def _dlaczego(task, prio) -> str:
 def stan_modelu() -> dict:
     """What is configured, without contacting the model (the page stays fast and offline)."""
     if os.environ.get('BHL_LLM', 'off').lower() != 'on':
-        return {'wlaczony': False, 'opis': 'Off. Candidates are ranked by rules only.',
-                'jak': 'To enable: BHL_LLM=on and Ollama with qwen3.5:4b on this laptop.'}
+        return {'wlaczony': False, 'opis': 'AI is off. Fallback: candidates are ranked by rules only.',
+                'jak': 'Install Ollama, run: ollama pull qwen3.5:4b, then restart python3 start.py.'}
     if os.environ.get('BHL_LLM_RUNTIME', '').lower() == 'llama.cpp' or (
             os.environ.get('BHL_LLM_MODEL') and not os.environ.get('BHL_LLM_RUNTIME')):
         nazwa = os.path.basename(os.environ.get('BHL_LLM_MODEL', '')) or 'GGUF file'
@@ -204,8 +204,8 @@ def dashboard_page(c, staff: str, page) -> str:
     else:
         zapisy_html = "<p class='cicho'>No new sign-ups from phones.</p>"
 
-    model_html = (f"<span class='chip {'zielony' if model['wlaczony'] else ''}'>"
-                  f"{'MODEL ON' if model['wlaczony'] else 'RULES ONLY'}</span>"
+    model_html = (f"<span class='chip {'zielony' if model['wlaczony'] else 'czerwony'}'>"
+                  f"{'AI ON' if model['wlaczony'] else 'AI OFF · FALLBACK'}</span>"
                   f"<p>{_e(model['opis'])}</p><p class='cicho'>{_e(model['jak'])}</p>")
 
     teraz = c.clock().strftime("%Y-%m-%d %H:%M")

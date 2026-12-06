@@ -10,8 +10,8 @@ Pythona 3.9+, bez instalowania czegokolwiek i bez internetu.
   python3 start.py --telefony   # przyjmuj też zapisy z apki Lilit (port 8000 w sieci lokalnej)
   python3 start.py --bez-przegladarki --port 9000
 
-Model językowy jest opcjonalny. Bez niego działają reguły. Z nim:
-  ollama pull qwen3.5:4b && BHL_LLM=on python3 start.py
+Lokalny model (Ollama + qwen3.5:4b) jest domyślnie włączony. Raz: ollama pull qwen3.5:4b.
+Bez Ollamy panel rusza awaryjnie na regułach i mówi, co doinstalować. --bez-modelu wyłącza AI.
 """
 from __future__ import annotations
 
@@ -181,15 +181,21 @@ def sprawdz_ollame() -> bool:
         with urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=3) as r:
             modele = [m.get("name", "") for m in json.load(r).get("models", [])]
     except Exception:  # noqa: BLE001
-        print("\n  Ollama nie odpowiada na tym komputerze. Panel ruszy na samych regułach.")
-        print("  Instalacja: https://ollama.com/download, potem w terminalu: ollama pull " + nazwa)
+        print("\n  " + "!" * 66)
+        print("  UWAGA: Ollama nie odpowiada na tym komputerze, więc AI jest wyłączone.")
+        print("  Panel ruszy awaryjnie na samych regułach. Żeby działał model:")
+        print("    1. zainstaluj Ollamę: https://ollama.com/download")
+        print(f"    2. w terminalu: ollama pull {nazwa}")
+        print("    3. uruchom ponownie: python3 start.py")
+        print("  " + "!" * 66)
         return False
     if not any(m == nazwa or m.startswith(nazwa + "-") for m in modele):
-        print(f"\n  Ollama działa, ale nie ma modelu {nazwa}. Pobierz go raz (ok. 3,4 GB):")
-        print(f"    ollama pull {nazwa}")
-        print("  Do tego czasu panel działa na samych regułach.")
+        print("\n  " + "!" * 66)
+        print(f"  UWAGA: Ollama działa, ale nie ma modelu {nazwa}, więc AI jest wyłączone.")
+        print(f"  Pobierz go raz (ok. 3,4 GB): ollama pull {nazwa}, potem uruchom ponownie.")
+        print("  " + "!" * 66)
         return False
-    print(f"\n  Ollama działa, model {nazwa} jest na miejscu.")
+    print(f"\n  AI włączone: {nazwa} przez Ollamę na tym komputerze (bez internetu).")
     return True
 
 
@@ -259,23 +265,25 @@ def main() -> int:
     p.add_argument("--zostaw", action="store_true", help="nie twórz bazy od nowa")
     p.add_argument("--telefony", action="store_true", help="przyjmuj zapisy z apki Lilit na porcie 8000")
     p.add_argument("--bez-przegladarki", action="store_true")
-    p.add_argument("--model", action="store_true",
-                   help="włącz lokalny model (Ollama + qwen3.5:4b na tym komputerze); bez niego działają reguły")
+    p.add_argument("--bez-modelu", action="store_true",
+                   help="wyłącz lokalny model (domyślnie włączony: Ollama + qwen3.5:4b na tym komputerze)")
+    p.add_argument("--model", action="store_true", help=argparse.SUPPRESS)  # zgodność: model jest domyślny
     a = p.parse_args()
 
     sprawdz_sqlite()
     przygotuj_baze(a.zostaw)
     port = wolny_port(a.port)
     adres = f"http://127.0.0.1:{port}/"
-    if a.model:
-        os.environ["BHL_LLM"] = "on"
+    os.environ.setdefault("BHL_LLM", "on")  # AI domyślnie: ranking, umiejętności z Lilit, agent wybiera narzędzia
+    if a.bez_modelu:
+        os.environ["BHL_LLM"] = "off"
     model = os.environ.get("BHL_LLM", "off").lower() == "on"
     if model and not sprawdz_ollame():
         os.environ["BHL_LLM"] = "off"  # bez czekania na model przy każdej propozycji
         model = False
     print()
     print(f"  Coordinator panel: {adres}")
-    print(f"  Language model: {stan_modelu()['opis'] if model else 'off, rules only (python3 start.py --model enables Qwen via Ollama)'}")
+    print(f"  Language model: {stan_modelu()['opis'] if model else 'OFF (fallback: rules only). Install Ollama + qwen3.5:4b and restart'}")
     print("  Keep this window open while you use the panel. Stop: Ctrl+C")
     print()
     if not a.bez_przegladarki:
