@@ -47,10 +47,39 @@ uruchamia panel na `http://127.0.0.1:8765/` i otwiera przeglądarkę. Panel słu
 
 - `--zostaw`: nie twórz bazy od nowa; `--telefony`: przyjmuj zapisy z apki Lilit (port 8000 w sieci punktu);
   `--port 9000`: inny port (zajęty port skrypt i tak omija sam).
-- Lokalny model: `ollama pull qwen3.5:4b`, potem `BHL_LLM=on python3 start.py`. Gdy model nie odpowie,
-  przejmują reguły w kodzie.
+- Lokalny model: `python3 start.py --model` (instrukcja niżej). Bez niego wszystko działa na regułach w kodzie.
 - Agent dla JetBrains AI Chat (ACP po stdio, `~/.jetbrains/acp.json`): sekcja „ACP agent (JetBrains AI Chat)” niżej.
 - Odświeżenie wersji w przeglądarce po zmianach w panelu: `python3 scripts/zbuduj_podglad.py`.
+
+### Lokalny model (Ollama + Qwen 3.5 4B), opcjonalnie
+
+Model nie jest w repozytorium: waży około 3,4 GB, a Ollama to osobny program. Pobiera się je raz,
+z internetem, a potem działają bez sieci. Wystarczy laptop z 8 GB RAM, karta graficzna nie jest potrzebna.
+
+1. Zainstaluj Ollamę: https://ollama.com/download
+   - **Windows:** instalator `OllamaSetup.exe`, Ollama startuje sama w tle (ikona przy zegarze).
+   - **Mac:** aplikacja Ollama, przeciągnij do Aplikacji i uruchom.
+   - **Linux:** `curl -fsSL https://ollama.com/install.sh | sh`
+2. Pobierz model (raz, około 3,4 GB):
+
+   ```bash
+   ollama pull qwen3.5:4b
+   ```
+
+3. Uruchom panel z modelem:
+
+   ```bash
+   python3 start.py --model
+   ```
+
+   (Windows: `py start.py --model`.) Skrypt sprawdza, czy Ollama odpowiada na tym komputerze
+   (`127.0.0.1:11434`) i czy model jest pobrany. Jeśli czegoś brakuje, mówi, co wpisać, i uruchamia panel
+   na samych regułach. Na pulpicie, w karcie „Model status”, widać **MODEL ON** albo **RULES ONLY**.
+
+Co robi model: układa kolejność kandydatów, którzy przeszli twarde reguły, i uzasadnia wybór, a przy zapisach
+z Lilit rozpoznaje umiejętności, których nie zna słownik. Bezpieczeństwa (kwalifikacje, zmęczenie, para
+po zmroku) zawsze pilnuje kod, a przydział zatwierdza człowiek. Gdy model nie odpowie, przejmują reguły.
+Inny model (np. Bielik): `BHL_OLLAMA_MODEL=SpeakLeash/bielik-11b-v3.1-instruct:Q4_K_M` (potrzebne 16 GB RAM).
 
 ## 3. Apka Lilit na iPhone’a (dla wolontariuszy)
 

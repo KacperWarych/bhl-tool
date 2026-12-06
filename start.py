@@ -172,6 +172,27 @@ def wiecej_danych(c, teraz):
             print(f"(pomijam zapis z Lilit {imie}: {e})")
 
 
+def sprawdz_ollame() -> bool:
+    """Czy Ollama działa na tym komputerze i ma model. Tylko 127.0.0.1, nic z internetu."""
+    import json
+    import urllib.request
+    nazwa = os.environ.get("BHL_OLLAMA_MODEL") or "qwen3.5:4b"
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=3) as r:
+            modele = [m.get("name", "") for m in json.load(r).get("models", [])]
+    except Exception:  # noqa: BLE001
+        print("\n  Ollama nie odpowiada na tym komputerze. Panel ruszy na samych regułach.")
+        print("  Instalacja: https://ollama.com/download, potem w terminalu: ollama pull " + nazwa)
+        return False
+    if not any(m == nazwa or m.startswith(nazwa + "-") for m in modele):
+        print(f"\n  Ollama działa, ale nie ma modelu {nazwa}. Pobierz go raz (ok. 3,4 GB):")
+        print(f"    ollama pull {nazwa}")
+        print("  Do tego czasu panel działa na samych regułach.")
+        return False
+    print(f"\n  Ollama działa, model {nazwa} jest na miejscu.")
+    return True
+
+
 def sprawdz_sqlite() -> None:
     try:
         sqlite3.connect(":memory:").execute("SELECT json_extract('{\"a\":1}', '$.a')").fetchone()
@@ -238,16 +259,23 @@ def main() -> int:
     p.add_argument("--zostaw", action="store_true", help="nie twórz bazy od nowa")
     p.add_argument("--telefony", action="store_true", help="przyjmuj zapisy z apki Lilit na porcie 8000")
     p.add_argument("--bez-przegladarki", action="store_true")
+    p.add_argument("--model", action="store_true",
+                   help="włącz lokalny model (Ollama + qwen3.5:4b na tym komputerze); bez niego działają reguły")
     a = p.parse_args()
 
     sprawdz_sqlite()
     przygotuj_baze(a.zostaw)
     port = wolny_port(a.port)
     adres = f"http://127.0.0.1:{port}/"
+    if a.model:
+        os.environ["BHL_LLM"] = "on"
     model = os.environ.get("BHL_LLM", "off").lower() == "on"
+    if model and not sprawdz_ollame():
+        os.environ["BHL_LLM"] = "off"  # bez czekania na model przy każdej propozycji
+        model = False
     print()
     print(f"  Coordinator panel: {adres}")
-    print(f"  Language model: {stan_modelu()['opis'] if model else 'off, rules only (BHL_LLM=on enables Qwen via Ollama)'}")
+    print(f"  Language model: {stan_modelu()['opis'] if model else 'off, rules only (python3 start.py --model enables Qwen via Ollama)'}")
     print("  Keep this window open while you use the panel. Stop: Ctrl+C")
     print()
     if not a.bez_przegladarki:
