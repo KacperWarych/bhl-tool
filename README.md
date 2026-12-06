@@ -1194,8 +1194,11 @@ enforce this.
 python3 -m coordinator --db data/point-a.sqlite acp --as ewa
 ```
 
-speaks the Agent Client Protocol over stdio. Add it in `~/.jetbrains/acp.json`
-(AI Chat → ⋯ → Add Custom Agent), with absolute paths:
+speaks the Agent Client Protocol over stdio. Copy [`acp.example.json`](acp.example.json)
+to `~/.jetbrains/acp.json` (AI Chat → ⋯ → Add Custom Agent) and replace the
+paths with absolute ones. Pointing `--db` at `data/pokaz.sqlite` lets the IDE
+agent and the dashboard work on the same database; start the dashboard with
+`python3 start.py --zostaw` so it does not recreate that file:
 
 ```json
 {
