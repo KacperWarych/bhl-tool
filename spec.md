@@ -220,6 +220,7 @@ Each question has a **recommended answer** (→). Ask them in this order. Skip a
   → Both. Pre-registration is where vetting and skills get verified. Section H says the data must exist beforehand.
 - **Q-A4** Are volunteers ever users themselves, e.g. self check-in, or are they only ever entered by staff?
   → Staff-entered only. No devices or network can be assumed for volunteers.
+  → *Amended 2026-12-06 (ticket 16):* Staff-entered registration remains the baseline and must always work. The Lilit phone app is optional: sign-ups arrive as incomplete records, and check-in is done by staff from the QR code, which works with no network.
 
 ### B. Volunteer model
 - **Q-V1** Which §4 fields are mandatory at intake, and which are optional?
@@ -309,6 +310,6 @@ Each question has a **recommended answer** (→). Ask them in this order. Skip a
 ## 10. Out of scope for v1
 - Any link to grid, water or telecom control systems (section H forbids it).
 - Automatic assignment without human acceptance.
-- Volunteer-facing apps.
+- Volunteer-facing apps beyond the optional Lilit sign-up and QR card (ticket 16); volunteers never check themselves in or accept tasks.
 - Medical triage logic. Only routing to people with the right qualifications.
 - Fuel procurement. The coordinator only *tracks* volunteer-held fuel and requests more from HQ.

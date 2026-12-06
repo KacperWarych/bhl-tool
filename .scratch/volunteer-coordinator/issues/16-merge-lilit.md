@@ -49,3 +49,12 @@ Decided in a grilling session on 2026-12-06. Hackathon deadline: 2026-12-06 12:0
 5. Ollama backend in `local_llm.py`.
 6. ACP over stdio.
 7. Remove Bartek's server; update docs.
+
+## Added after the session (2026-12-06)
+
+10. Ollama access (Q16): only `coordinator/ollama.py` may use `urllib.request`, and it refuses any
+    host other than loopback (`127.0.0.1`, `localhost`, `::1`). The offline test allows that one
+    file; `tests/test_ollama_loopback.py` enforces the loopback rule. The guarantee is now
+    "nothing ever leaves this laptop" rather than "no network code".
+11. Spec (Q17): `spec.md` Q-A4 and the out-of-scope list are amended: staff entry stays the
+    baseline; Lilit is optional; check-in stays staff-only.

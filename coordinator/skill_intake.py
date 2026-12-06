@@ -22,10 +22,9 @@ import os
 import re
 import sys
 import unicodedata
-import urllib.error
-import urllib.request
 from pathlib import Path
 
+from . import ollama
 from .catalog import SKILLS
 
 DEFAULT_CATALOG = Path(__file__).resolve().parent / "skills_catalog_pl.json"
@@ -209,7 +208,7 @@ class OllamaSkillReader:
         self.model = (model or os.environ.get("BHL_SKILL_MODEL")
                       or os.environ.get("BHL_OLLAMA_MODEL") or DEFAULT_MODEL)
         self.text_json = False
-        self.host = (host or os.environ.get("OLLAMA_HOST", "http://localhost:11434")).rstrip("/")
+        self.host = ollama.loopback_base_url(host)
         self.timeout = timeout
         self.ids = [s["id"] for s in catalog.skills]
 
@@ -230,22 +229,17 @@ class OllamaSkillReader:
         }
         if not self.text_json:
             body["format"] = schema
-        req = urllib.request.Request(f"{self.host}/api/chat", data=json.dumps(body).encode(),
-                                     headers={"Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                data = json.loads(resp.read())
-            content = data["message"]["content"]
+            content = ollama.chat(body, self.host, self.timeout)["message"]["content"]
             return json_from_text(content, schema) if self.text_json else json.loads(content)
-        except urllib.error.HTTPError as e:
-            err = e.read().decode(errors="replace")
-            if not self.text_json and "sampler" in err:
+        except ollama.OllamaHTTPError as e:
+            if not self.text_json and "sampler" in e.body:
                 print(f"[skill_intake] {self.model} rejects format; using JSON in text", file=sys.stderr)
                 self.text_json = True
                 return self._chat(system, user, schema)
-            print(f"[skill_intake] model error: HTTP {e.code} {err[:200]}", file=sys.stderr)
+            print(f"[skill_intake] model error: {e}", file=sys.stderr)
             return None
-        except (urllib.error.URLError, TimeoutError, KeyError, json.JSONDecodeError, OSError) as e:
+        except (ollama.OllamaUnavailable, KeyError, TypeError, json.JSONDecodeError) as e:
             print(f"[skill_intake] no model reply: {e}", file=sys.stderr)
             return None
 
